@@ -113,3 +113,14 @@ fn a_version_lays_its_look_and_framing_on_the_photos_own_facts_as_they_stand() {
     // Twin: the version whole would move the photo among its siblings and off its pass.
     assert_ne!((kept.manual_order, kept.pass_of), (laid.manual_order, laid.pass_of));
 }
+
+#[test]
+fn a_version_kept_in_black_and_white_leaves_its_paper_off_a_photo_since_in_colour() {
+    let grade = Some(oni_settings::PaperStock::of("ilford-multigrade-fb-classic-2"));
+    let rest = |mode| PipelineSettings::rest(mode, true);
+    let kept = PipelineSettings { print_paper: grade, ..rest(ConversionMode::Monochrome) };
+    let live = rest(ConversionMode::Negative);
+    assert_eq!(version_on(&kept, &live).print_paper, live.print_paper);
+    // Twin: the photo still in black and white prints on it.
+    assert_eq!(version_on(&kept, &rest(ConversionMode::Monochrome)).print_paper, grade);
+}

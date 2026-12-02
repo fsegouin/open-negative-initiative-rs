@@ -229,17 +229,6 @@ impl PipelineSettings {
         (self.print.black_lift, self.print.white_lift)
     }
 
-    /// These settings as a hand picks `paper`: printed on it at its own compression, as a film picked lays its own
-    /// effects, its lifts kept; the paper already in use writes nothing.
-    pub fn on_paper(&self, paper: Option<PaperStock>) -> PipelineSettings {
-        if paper == self.print_paper {
-            return self.clone();
-        }
-        let mut out = PipelineSettings { print_paper: paper, ..self.clone() };
-        out.print.colour_compression = None;
-        out
-    }
-
     /// Whether the frame shows its pure inversion, the window's shares as they are: one that prints on no paper.
     pub fn shows_inversion(&self) -> bool {
         self.paper().is_none()
@@ -259,7 +248,7 @@ impl PipelineSettings {
         if stock.entry().reversal {
             out.print_paper = None;
         }
-        out
+        out.on_offered_paper(self)
     }
 
     /// These settings as a hand picks `stock` for them: shot on it, their film effects on the rests the stock gives.
@@ -312,7 +301,7 @@ impl PipelineSettings {
                 moved.camera_channels = to.camera_channels;
             }
         }
-        moved
+        moved.on_offered_paper(self)
     }
 
     /// The lens corrections' radial map on a scan of `size` pixels: a digital photo's alone, so a film
@@ -373,7 +362,8 @@ impl PipelineSettings {
     }
 }
 
-/// What a settings paste and Apply Settings to Roll carry: the Color and Details tabs, whole.
+/// What a settings paste and Apply Settings to Roll carry: the Color and Details tabs, whole, but a black and white
+/// paper onto a colour photo, which keeps its own.
 pub mod look_settings {
     use super::*;
     use crate::fields::{Family, FieldSet};
@@ -383,9 +373,10 @@ pub mod look_settings {
         for field in FieldSet::of_family(Family::Look).iter() {
             field.carry(donor, &mut out);
         }
-        out
+        out.on_offered_paper(target)
     }
 }
 
+mod papers;
 /// What a roll shares: the Roll Settings pane's fields, one value on every frame of the roll.
 pub mod roll_settings;

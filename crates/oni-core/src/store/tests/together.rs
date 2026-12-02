@@ -249,3 +249,25 @@ fn frames_read_to_join_while_they_are_written_join_on_what_the_writes_laid() {
     assert_eq!(store.together_live()[0].1.vignette.stops, 0.5);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+
+#[test]
+fn a_black_and_white_paper_picked_together_reaches_the_black_and_white_frames_alone() {
+    use oni_settings::{ConversionMode, PaperStock};
+    let grade = PaperStock::of("ilford-multigrade-fb-classic-1");
+    let rest = |mode| PipelineSettings::rest(mode, true);
+    let (mut store, dir, [_, b, c]) = three("together-silver", rest(ConversionMode::Monochrome), rest(ConversionMode::Negative));
+    store.apply_at(Command::Mode(ConversionMode::Monochrome), 0.0);
+    store.set_together(vec![b.clone(), c.clone()]);
+    let picked = store.settings().on_paper(Some(grade));
+    assert_eq!(picked.print_paper, Some(grade), "the open photo is black and white");
+    store.apply_at(Command::Write(Box::new(picked)), 0.0);
+    assert_eq!(read(&b).print_paper, Some(grade), "a black and white frame together takes it");
+    assert_eq!(read(&c).print_paper, rest(ConversionMode::Negative).print_paper, "a colour frame keeps its own");
+    // Twin: a colour paper picked together reaches both.
+    let endura = PaperStock::of("kodak-endura-premier");
+    let colour = store.settings().on_paper(Some(endura));
+    store.apply_at(Command::Write(Box::new(colour)), 0.0);
+    assert_eq!((read(&b).print_paper, read(&c).print_paper), (Some(endura), Some(endura)));
+    let _ = std::fs::remove_dir_all(&dir);
+}

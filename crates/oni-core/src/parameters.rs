@@ -249,10 +249,11 @@ pub fn apply(chosen: &BTreeSet<String>, source: &PipelineSettings, destination: 
 }
 
 /// A version the photo kept laid on it as it stands: every row it kept, its framing and its virtual film, the photo's own
-/// look; the facts of its file and its roll, its dust and its readings stay as they are now.
+/// look; the facts of its file and its roll, its dust and its readings stay as they are now, and its paper where the kept
+/// one is not offered on it.
 pub fn version_on(kept: &PipelineSettings, live: &PipelineSettings) -> PipelineSettings {
     let rows: BTreeSet<String> = all().iter().map(|row| row.id.to_string()).collect();
-    PipelineSettings { geometry: kept.geometry, virtual_film: kept.virtual_film, ..apply(&rows, kept, live) }
+    PipelineSettings { geometry: kept.geometry, virtual_film: kept.virtual_film, ..apply(&rows, kept, live) }.on_offered_paper(live)
 }
 
 /// An automatic balance is named, not valued: the preset carries the method and each target is measured.
