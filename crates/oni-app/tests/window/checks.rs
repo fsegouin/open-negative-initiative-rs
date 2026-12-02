@@ -2,6 +2,8 @@
 
 use super::*;
 
+pub(crate) mod film;
+
 /// Each check by the name the runner prints and filters on.
 pub(crate) const CHECKS: &[(&str, fn())] = &[
     check!(unplugged::a_photo_disk_pulled_out_is_said_away_and_its_edits_land_once_it_is_back),

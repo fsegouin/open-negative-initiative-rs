@@ -7,8 +7,8 @@ use super::*;
 pub(super) enum Quit {
     /// The writes a silent disk or a refusal holds: the app ends without them.
     Writes,
-    /// The export under way: it stops, and the close goes on to its writes.
-    Export,
+    /// The export and the scan under way: they stop, and the close goes on to its writes.
+    Work,
 }
 
 impl Ctl {
@@ -64,6 +64,7 @@ impl Ctl {
             }
             Act::BiggerBrush | Act::SmallerBrush => {}
             Act::Correction if self.state.borrow().frame.is_some() && !self.together_shown() => self.toggle_tool(crate::PanelTab::Dedust),
+            Act::Scratches if self.state.borrow().frame.is_some() && !self.together_shown() => self.toggle_tool(crate::PanelTab::Scratches),
             Act::Framing if self.state.borrow().frame.is_some() && !self.together_shown() => self.toggle_tool(crate::PanelTab::Crop),
             Act::CancelTool => {
                 self.cancel_frame_tools();
@@ -159,6 +160,7 @@ impl Ctl {
             Act::CheckUpdates | Act::Update => self.check_for_updates(true),
             Act::Wrapped => self.show_wrapped(super::year::told_year(oni_library::wrapped::today())),
             Act::PairPhone => self.pair_phone(),
+            Act::ScanFilm => self.scan_film(),
             Act::Settings => self.open_settings(),
             Act::CloseSettings => self.close_settings(),
             Act::ClosePairing => self.close_pairing(),
@@ -169,7 +171,7 @@ impl Ctl {
             Act::MedalBronze => self.label(Medal::Bronze),
             Act::Rotate | Act::MirrorVertically | Act::ResetCrop | Act::WindowArm | Act::WindowCopy | Act::WindowPaste | Act::WindowReset => self.framing_act(action),
             // A gesture its moment does not allow.
-            Act::Compare | Act::Correction | Act::Framing | Act::NewRoll | Act::ResetToDefault => {}
+            Act::Compare | Act::Correction | Act::Scratches | Act::Framing | Act::NewRoll | Act::ResetToDefault => {}
         }
         self.publish_bar();
     }
@@ -182,7 +184,7 @@ impl Ctl {
         }
     }
 
-    /// An export under way asks first, then the sidecars are written before the window goes; a write that fails asks,
+    /// An export or a scan under way asks first, then the sidecars are written before the window goes; a write that fails asks,
     /// Cancel keeping the app open to free space or reconnect the volume.
     pub(super) fn close_requested(self: &Rc<Self>) -> slint::CloseRequestResponse {
         let _flow = oni_settings::waits::flow("close");
@@ -191,8 +193,8 @@ impl Ctl {
         if self.state.borrow().quitting {
             return slint::CloseRequestResponse::HideWindow;
         }
-        // The export's question waits on no write, so no disk, silent or slow, holds it back.
-        if self.quit_exporting() == slint::CloseRequestResponse::KeepWindowShown {
+        // The work's question waits on no write, so no disk, silent or slow, holds it back.
+        if self.quit_working() == slint::CloseRequestResponse::KeepWindowShown {
             return slint::CloseRequestResponse::KeepWindowShown;
         }
         self.close_written()
@@ -204,13 +206,14 @@ impl Ctl {
             return self.quit_answered(go);
         }
         self.stop_job();
+        self.scan_stopped();
         if self.close_written() == slint::CloseRequestResponse::HideWindow {
             self.ends();
         }
     }
 
-    /// The close past the export: every write posted lands or is refused first, the window live meanwhile, but on a disk
-    /// that does not answer.
+    /// The close past the work under way: every write posted lands or is refused first, the window live meanwhile, but on a
+    /// disk that does not answer.
     fn close_written(self: &Rc<Self>) -> slint::CloseRequestResponse {
         let failure = self.state.borrow_mut().store.flush();
         if failure.is_none() && self.writes_left(opening::UNANSWERED) {
@@ -240,7 +243,7 @@ impl Ctl {
         // The open photo's own refusal loses its edits too.
         let open = failure.as_ref().and_then(|_| self.state.borrow().store.path().map(str::to_owned));
         lost.extend(open.filter(|p| !lost.contains(p)));
-        let Some(message) = failure.or(kept) else { return self.quit_exporting() };
+        let Some(message) = failure.or(kept) else { return self.quit_working() };
         let then = tr!("Quitting now loses the latest settings of {photos}.", photos = opening::photos_named(lost.iter().map(String::as_str)));
         let cancel = tr("Cancel to keep the app open and fix the problem \u{2014} for instance by freeing space or reconnecting the volume the originals live on.");
         let said = format!("{message}\n\n{then} {cancel}");
@@ -248,24 +251,56 @@ impl Ctl {
         slint::CloseRequestResponse::KeepWindowShown
     }
 
-    /// An export under way and not stopped asks before quitting, the frames left not written: the close's first question,
-    /// and its last for one begun while the close waited.
-    fn quit_exporting(self: &Rc<Self>) -> slint::CloseRequestResponse {
-        let (exporting, done, total) = {
-            let c = self.export.borrow();
-            let stopping = c.job.as_ref().is_some_and(|j| j.stopping);
-            (c.exporting && !stopping, c.progress, c.job.as_ref().map_or(0, |j| j.names.len()))
-        };
-        if !exporting {
+    /// The export and the scan under way and not stopped ask before quitting, what is left of them not done: the close's
+    /// first question, and its last for one begun while the close waited.
+    fn quit_working(self: &Rc<Self>) -> slint::CloseRequestResponse {
+        let Some((title, message)) = cut_short(self.export_under_way(), self.scan_under_way()) else {
             return slint::CloseRequestResponse::HideWindow;
-        }
-        self.ask(
-            tr("An export is under way"),
-            &tr!("{done} of {total} photos are written. Quitting now stops the export, and the photos left are not written.", done = done, total = total),
-            tr("Quit Anyway"),
-            false,
-            Pending::Quit(Quit::Export),
-        );
+        };
+        self.ask(title, &message, tr("Quit Anyway"), false, Pending::Quit(Quit::Work));
         slint::CloseRequestResponse::KeepWindowShown
+    }
+
+    /// The photos written and those asked of an export under way and not stopped.
+    pub(super) fn export_under_way(&self) -> Option<(usize, usize)> {
+        let c = self.export.borrow();
+        let stopping = c.job.as_ref().is_some_and(|j| j.stopping);
+        (c.exporting && !stopping).then(|| (c.progress, c.job.as_ref().map_or(0, |j| j.names.len())))
+    }
+}
+
+/// What quitting now would leave undone, its title and its words: the export and the scan under way, each with what
+/// is done and what was asked.
+fn cut_short(export: Option<(usize, usize)>, scan: Option<(usize, usize)>) -> Option<(&'static str, String)> {
+    let title = match (export, scan) {
+        (None, None) => return None,
+        (Some(_), None) => tr("An export is under way"),
+        (None, Some(_)) => tr("A scan is under way"),
+        (Some(_), Some(_)) => tr("An export and a scan are under way"),
+    };
+    let export = export.map(|(done, total)| {
+        tr!("{done} of {total} photos are written. Quitting now stops the export, and the photos left are not written.", done = done, total = total)
+    });
+    let scan = scan.map(|(done, total)| {
+        tr!("{done} of {total} frames are saved. Quitting now stops the scan, and the frames left are not scanned.", done = done, total = total)
+    });
+    Some((title, export.into_iter().chain(scan).collect::<Vec<_>>().join("\n\n")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::cut_short;
+
+    #[test]
+    fn quitting_names_every_work_it_would_cut_short() {
+        let (export, scan) = (Some((12, 34)), Some((5, 6)));
+        let said = |export, scan| cut_short(export, scan).expect("something under way");
+        let (alone, other, both) = (said(export, None), said(None, scan), said(export, scan));
+        assert_eq!(both.1, format!("{}\n\n{}", alone.1, other.1));
+        assert!(both.0 != alone.0 && both.0 != other.0);
+        assert!(both.1.contains("12") && both.1.contains('5'));
+        // Twins: one alone says nothing of the other, and neither asks nothing.
+        assert!(!alone.1.contains('5') && !other.1.contains("12"));
+        assert_eq!(cut_short(None, None), None);
     }
 }

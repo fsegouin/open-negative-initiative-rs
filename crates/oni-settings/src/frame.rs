@@ -122,13 +122,13 @@ impl FlatField {
     pub const AMOUNT_RANGE: (f32, f32) = (0.0, 1.0);
 
     pub fn is_neutral(&self) -> bool {
-        self.mask == FlatFieldMask::None
-            || self.amount <= 0.0
-            || (self.mask == FlatFieldMask::Custom && self.custom.is_none())
+        self.mask == FlatFieldMask::None || self.amount <= 0.0 || (self.mask == FlatFieldMask::Custom && self.custom.is_none())
     }
 }
 
 mod parts;
+mod scratches;
+pub use scratches::Scratch;
 
 /// A painted dust or scratch stroke, in fractions of the scan before stage 0 (no turn, mirror, angle
 /// or crop), origin top-left, so it stays on its speck whatever the framing.

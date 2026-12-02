@@ -196,6 +196,14 @@ impl Ctl {
             c.set_shown(true);
             // A field behind the sheet would keep the keys its Return and typing are meant for.
             w.invoke_refocus();
+            if quitting {
+                // Command-Q and the Dock quit a window behind others or in the Dock: it comes forward to be answered.
+                use slint::winit_030::WinitWindowAccessor;
+                w.window().with_winit_window(|window| {
+                    window.set_minimized(false);
+                    window.focus_window();
+                });
+            }
         }
     }
 }

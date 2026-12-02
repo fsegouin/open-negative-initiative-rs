@@ -6,6 +6,7 @@ use crate::app::prepare::measure::measuring_start;
 use crate::app::prepare::{base_radius, mosaic, uncropped};
 use crate::app::{Ctl, with_shell};
 use oni_i18n::tr;
+use oni_measure::scratch::base as film;
 use oni_measure::{auto_levels, key, roll};
 use oni_settings::frame::RollReference;
 use oni_settings::{Id, PipelineSettings, sidecar};
@@ -21,8 +22,9 @@ thread_local! {
     static TAKEN: RefCell<HashSet<Id>> = RefCell::default();
 }
 
-/// What the thread hands back: the roll's new reference, its members and the open photo's balance read on it.
-type Laid = (RollReference, Vec<String>, String, Option<oni_core::balance::Outcome>);
+/// What the thread hands back: the roll's new reference, its members, the open photo's balance read on it and the clear
+/// film its scratches are measured under.
+type Laid = (RollReference, Vec<String>, String, Option<oni_core::balance::Outcome>, Option<[f32; 3]>);
 
 impl Ctl {
     /// The open photo's roll measured again off this thread when it owes the camera's own channels, once a session.
@@ -63,12 +65,15 @@ impl Ctl {
         if let Some(w) = self.window() {
             w.global::<Remeasure>().set_shown(false);
         }
-        let Some((reference, members, open, outcome)) = laid else {
+        let Some((reference, members, open, outcome, clear)) = laid else {
             crate::timing::line("channels: the roll keeps its earlier measure, none of its frames read");
             return;
         };
         let default = self.automatic_modes().balance;
-        let followed = move |p: &str, s: PipelineSettings| if p == open { oni_core::balance::opened(&s, outcome.as_ref(), default).unwrap_or(s) } else { s };
+        let followed = move |p: &str, s: PipelineSettings| {
+            let s = film::reread(s, clear);
+            if p == open { oni_core::balance::opened(&s, outcome.as_ref(), default).unwrap_or(s) } else { s }
+        };
         let label = tr("Measure the Roll Again");
         let count = members.len();
         let asked = if reference.awaiting_base { ", its bare film asked again" } else { "" };
@@ -101,21 +106,26 @@ fn remeasured((open, old, live, members, radius, stock): (String, RollReference,
     let mode = live.mode;
     let combined = roll::combined(&frames, mode, None)?;
     let mut reference = RollReference { id: old.id, awaiting_base: old.awaiting_base, camera_channels: true, ..combined };
-    if let Some(base) = old.base {
-        // The disc the hand read, before the roll's gains moved it onto the stored base, sought through the matrix it was
-        // read through, then in the camera's own channels, where a Prepare already read a roll.
-        let picked = [0, 1, 2].map(|c| base[c] - auto_levels::shift(old.stops[c], mode));
+    // The disc the hand read is sought through the matrix it was read through, then in the camera's own channels, where a
+    // Prepare already read a roll: the frame it lies on and what it reads there.
+    let found = |picked: &dyn Fn(&PipelineSettings) -> Option<[f32; 3]>| {
         let mut sought = [false, true].into_iter().flat_map(|own| starts.iter().map(move |(path, start)| (path, start, own)));
-        let found = sought.find_map(|(path, start, own)| {
-            let unit = m.base_found(path, &PipelineSettings { camera_channels: own, ..start.clone() }, picked, radius)?.0;
-            m.base(path, start, unit, radius)
-        });
-        reference = match found {
-            Some(read) => roll::rebased(&reference, read, mode),
+        sought.find_map(|(path, start, own)| {
+            let unit = m.base_found(path, &PipelineSettings { camera_channels: own, ..start.clone() }, picked(start)?, radius)?.0;
+            Some((start, m.base(path, start, unit, radius)?))
+        })
+    };
+    if let Some(base) = old.base {
+        // Before the roll's gains moved it onto the stored base.
+        let picked = [0, 1, 2].map(|c| base[c] - auto_levels::shift(old.stops[c], mode));
+        reference = match found(&|_| Some(picked)) {
+            Some((_, read)) => roll::rebased(&reference, read, mode),
             None => RollReference { base: None, awaiting_base: true, ..reference },
         };
     }
+    let clear = found(&|start| Some(film::fractions(start, start.clear_film_from(&live)?)))
+        .and_then(|(start, read)| film::picked(start, read).map(|light| light.map(|l| l / start.capture_stops.exp2())));
     let based = oni_core::balance::remeasured(&old, &reference, &live);
     let outcome = crate::measuring::kept(&open, &based).or_else(|| crate::measuring::measured(&open, &based));
-    Some((reference, members, open, outcome))
+    Some((reference, members, open, outcome, clear))
 }

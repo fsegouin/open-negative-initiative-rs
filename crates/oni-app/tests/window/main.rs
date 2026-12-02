@@ -35,6 +35,10 @@ mod canvas_layout;
 mod canvas_switch;
 mod compare_pan;
 mod dedust_grid;
+mod scratch_film;
+mod scratch_part;
+mod scratch_view;
+mod scratches;
 mod flat_drag;
 mod dedust_turn;
 mod collection;
@@ -145,6 +149,10 @@ mod phone;
 mod phone_canvas;
 mod phone_tabs;
 mod dng;
+mod scan_behind;
+mod scan_states;
+mod scan_undone;
+mod scanning;
 mod prepare;
 mod prepare_leftovers;
 mod prepare_masks;
@@ -253,5 +261,5 @@ mod watchdog;
 
 
 fn main() {
-    runner::run(&checks::CHECKS.iter().chain(checks_later::LATER).copied().collect::<Vec<_>>());
+    runner::run(&checks::CHECKS.iter().chain(checks_later::LATER).chain(checks::film::FILM).copied().collect::<Vec<_>>());
 }

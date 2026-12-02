@@ -173,8 +173,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                 };
                 let browse: Box<dyn Fn(&str)> = if benched == Some(bench::Mode::Tldb) { Box::new(bench::tldb::browsed) } else { Box::new(oni_app::system::open_url) };
                 let pages = support.clone();
+                let scanners: std::sync::Arc<dyn oni_coolscan::Scanners> =
+                    if alone || benched.is_some() { std::sync::Arc::new(oni_coolscan::NoScanner) } else { std::sync::Arc::new(oni_coolscan::Coolscan::default()) };
                 let options = Options {
                     support,
+                    scanners,
                     tldb,
                     caches: oni_app::system::caches(),
                     screen: if canvas { oni_app::display::WINDOW } else { oni_app::display::Screen::Srgb },

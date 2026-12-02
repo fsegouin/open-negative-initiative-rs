@@ -11,7 +11,7 @@ pub use flight::disk_turn;
 mod disk;
 mod flight;
 mod reread;
-mod told;
+pub(in crate::app) mod told;
 mod waiting;
 
 pub(in crate::app) use busy::lay_due;

@@ -108,8 +108,8 @@ pub fn facts(path: &str, s: &PipelineSettings) -> Option<String> {
         // The id is the mask's content and its passes, which fix how it lays.
         out += &format!("\nmask {id} {:?}", stat(&crate::flat_fields::file(support, id)));
     }
-    for c in &s.corrections {
-        let key = PatchKey::of(s, c);
+    for c in s.repairs() {
+        let key = PatchKey::of(s, &c);
         out += &format!("\npatch {} {:?}", c.id, caches.as_ref().and_then(|at| stat(&crate::patches::file(at, key))));
     }
     Some(out)
@@ -167,7 +167,7 @@ pub fn kept_looked(path: &str, s: &PipelineSettings, looked: &Looked) -> Option<
 /// What `facts` reads for `s` besides the original: its passes, its custom mask and its patches.
 fn read_on(s: &PipelineSettings) -> (Option<oni_settings::frame::RgbPasses>, Option<Option<String>>, Vec<PatchKey>) {
     let mask = (s.flat_field.mask == oni_settings::frame::FlatFieldMask::Custom).then(|| s.flat_field.custom.clone());
-    (s.rgb_passes.clone(), mask, s.corrections.iter().map(|c| PatchKey::of(s, c)).collect::<Vec<_>>())
+    (s.rgb_passes.clone(), mask, s.repairs().map(|c| PatchKey::of(s, &c)).collect::<Vec<_>>())
 }
 
 fn found(path: &str, s: &PipelineSettings, read: bool) -> Option<Outcome> {

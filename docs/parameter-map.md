@@ -4,7 +4,7 @@ This is the first deliverable of the parameter redesign: an inventory of every v
 
 ## How to read this map
 
-- A **parameter** is one value a person can set or see. Its **sidecar path** is its JSON key in the photo's sidecar, under `Document.settings` (`PipelineSettings`, format "oni-frame" version 95, `crates/oni-settings/src/document.rs`). When a value is kept anywhere else, the map says where.
+- A **parameter** is one value a person can set or see. Its **sidecar path** is its JSON key in the photo's sidecar, under `Document.settings` (`PipelineSettings`, format "oni-frame" version 97, `crates/oni-settings/src/document.rs`). When a value is kept anywhere else, the map says where.
 - **Family** is the tag in the sidecar field table (`crates/oni-settings/src/fields.rs`):
   - **Roll**: shared by the whole roll (`roll_settings::Field`).
   - **Look**: carried by Paste and Apply to Roll (`look_settings::copied`).

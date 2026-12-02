@@ -140,6 +140,7 @@ impl Shell {
             masks,
             masking: masks::Masking::new(options.mask_picker, options.show_folder),
             status: String::new(),
+            frame_line: String::new(),
             brush: Preferences::load(&options.support)
                 .value(preferences::BRUSH_RADIUS)
                 .and_then(serde_json::Value::as_f64)
@@ -170,6 +171,7 @@ impl Shell {
             near_done: Arc::default(),
             full_failed: HashSet::new(),
             befores: 0,
+            scratching: scratching::Scratching::opened(&Preferences::load(&options.support)),
             dust: dedusting::Dust {
                 next_number: 1,
                 sensitivity: Preferences::load(&options.support).value(preferences::DUST_SENSITIVITY).and_then(serde_json::Value::as_f64).map_or(0.0, |v| v as f32),
@@ -193,6 +195,7 @@ impl Shell {
             screen_gamut: false,
             support: options.support.clone(),
             phone_offered: options.phone,
+            scanners: options.scanners,
             phone: None,
             picker: options.picker,
             discard: options.discard,
@@ -361,6 +364,7 @@ impl Ctl {
         // An export's frame under way lands whole, ledger included; the sweep stops within one file.
         self.export.borrow_mut().writer.ended_whole();
         migrating::stop_migration();
+        self.scan_ended_whole();
         // The journal's thread writes what it was handed before the process ends.
         let _ = year::journal_in(&self.state.borrow().support).read();
         let failure = self.flush_landed();
