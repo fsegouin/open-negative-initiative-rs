@@ -23,6 +23,7 @@ mod archive;
 mod upgrade;
 mod auto_balance;
 mod balance_spam;
+mod base_view;
 mod concrete_modes;
 mod auto_lighting;
 mod auto_after_prepare;
@@ -263,5 +264,5 @@ mod watchdog;
 
 
 fn main() {
-    runner::run(&checks::CHECKS.iter().chain(checks_later::LATER).chain(checks::film::FILM).copied().collect::<Vec<_>>());
+    runner::run(&checks::CHECKS.iter().chain(checks_later::LATER).chain(checks::film::FILM).chain(checks::print::PRINT).copied().collect::<Vec<_>>());
 }

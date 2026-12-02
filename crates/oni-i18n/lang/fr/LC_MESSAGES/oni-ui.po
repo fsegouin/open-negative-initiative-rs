@@ -1400,6 +1400,10 @@ msgid "Go on without the film base: the roll keeps the blacks read off its frame
 msgstr "Continuer sans la base du film : le rouleau garde les noirs lus sur ses vues"
 
 #: crates/oni-ui/ui/panel/base_block.slint
+msgid "Whole scan, without its crop. Click bare film; the crop returns after."
+msgstr "Numérisation entière, sans son recadrage. Cliquez sur du film nu ; le recadrage revient ensuite."
+
+#: crates/oni-ui/ui/panel/base_block.slint
 msgid "Pick the film base for more accurate blacks across your roll"
 msgstr "Prélevez la base du film pour des noirs plus justes sur tout votre rouleau"
 
@@ -1592,8 +1596,8 @@ msgid "Tone"
 msgstr "Tonalité"
 
 #: crates/oni-ui/ui/panel/color_tab.slint
-msgid "ONI Flat is the bare inversion. ONI Default lifts the mids a stop and a half, ONI Shadows deepens the shadows, ONI Highlights brightens the lights; a paper prints as that paper would. Colour compression calms the most vivid colours; Black lift raises the black, White lift lowers the white."
-msgstr "ONI Flat est l’inversion nue. ONI Default relève les tons moyens d’un diaph et demi, ONI Shadows creuse les ombres, ONI Highlights éclaircit les lumières ; un papier tire comme ce papier le ferait. La compression des couleurs calme les couleurs les plus vives ; Noir relevé relève le noir, Blanc abaissé abaisse le blanc."
+msgid "ONI Flat is the bare inversion. ONI Default lifts the mids a stop and a half, ONI Shadows deepens the shadows, ONI Highlights brightens the lights; a paper prints as that paper would. On a colour photo, Colour compression calms the most vivid colours; Black lift raises the black, White lift lowers the white."
+msgstr "ONI Flat est l’inversion nue. ONI Default relève les tons moyens d’un diaph et demi, ONI Shadows creuse les ombres, ONI Highlights éclaircit les lumières ; un papier tire comme ce papier le ferait. Sur une photo couleur, la compression des couleurs calme les couleurs les plus vives ; Noir relevé relève le noir, Blanc abaissé abaisse le blanc."
 
 #: crates/oni-ui/ui/panel/color_tab.slint
 msgid "Colour compression"
@@ -5385,7 +5389,7 @@ msgid "Zones: {shares}"
 msgstr "Zones : {shares}"
 
 #: crates/oni-app/src/app/zoning.rs
-msgid "Out of the print’s reach: {zones}"
+msgid "Out of the print's reach: {zones}"
 msgstr "Hors de portée du tirage : {zones}"
 
 #: crates/oni-app/src/app.rs

@@ -213,10 +213,11 @@ export component ColorPane inherits Pane {
     // black risen and its white lowered.
     if PanelState.paper-offered: Block {
         title: @tr("Tone");
-        help: @tr("ONI Flat is the bare inversion. ONI Default lifts the mids a stop and a half, ONI Shadows deepens the shadows, ONI Highlights brightens the lights; a paper prints as that paper would. Colour compression calms the most vivid colours; Black lift raises the black, White lift lowers the white.");
+        help: @tr("ONI Flat is the bare inversion. ONI Default lifts the mids a stop and a half, ONI Shadows deepens the shadows, ONI Highlights brightens the lights; a paper prints as that paper would. On a colour photo, Colour compression calms the most vivid colours; Black lift raises the black, White lift lowers the white.");
         place: "panel/color_tab.slint";
         PaperPicker { }
-        StoreSlider { field: 55; label: @tr("Colour compression"); fraction: Store.colour-compression-fraction; readout: Store.colour-compression-readout; value-text: Store.colour-compression-value; }
+        // A black and white photo prints grey: it has no colour to compress, and the render takes none.
+        if !PanelState.monochrome: StoreSlider { field: 55; label: @tr("Colour compression"); fraction: Store.colour-compression-fraction; readout: Store.colour-compression-readout; value-text: Store.colour-compression-value; }
         StoreSlider { field: 56; label: @tr("Black lift"); fraction: Store.black-lift-fraction; readout: Store.black-lift-readout; value-text: Store.black-lift-value; }
         StoreSlider { field: 57; label: @tr("White lift"); fraction: Store.white-lift-fraction; readout: Store.white-lift-readout; value-text: Store.white-lift-value; }
         if PanelState.paper-shown && PanelState.paper-filtration != "": Label { role: TextRole.note; text: PanelState.paper-filtration; }

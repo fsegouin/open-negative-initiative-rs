@@ -1400,6 +1400,10 @@ msgid "Go on without the film base: the roll keeps the blacks read off its frame
 msgstr "Seguir sin la base de la película: el rollo conserva los negros leídos en sus fotogramas"
 
 #: crates/oni-ui/ui/panel/base_block.slint
+msgid "Whole scan, without its crop. Click bare film; the crop returns after."
+msgstr "Escaneo completo, sin su recorte. Haz clic sobre película sin imagen; el recorte vuelve después."
+
+#: crates/oni-ui/ui/panel/base_block.slint
 msgid "Pick the film base for more accurate blacks across your roll"
 msgstr "Elige la base de la película para unos negros más precisos en todo tu rollo"
 
@@ -1592,8 +1596,8 @@ msgid "Tone"
 msgstr "Tono"
 
 #: crates/oni-ui/ui/panel/color_tab.slint
-msgid "ONI Flat is the bare inversion. ONI Default lifts the mids a stop and a half, ONI Shadows deepens the shadows, ONI Highlights brightens the lights; a paper prints as that paper would. Colour compression calms the most vivid colours; Black lift raises the black, White lift lowers the white."
-msgstr "ONI Flat es la inversión desnuda. ONI Default sube los medios tonos un paso y medio, ONI Shadows ahonda las sombras, ONI Highlights aclara las luces; un papel positiva como lo haría ese papel. La compresión del color calma los colores más vivos; Negro elevado sube el negro, Blanco rebajado baja el blanco."
+msgid "ONI Flat is the bare inversion. ONI Default lifts the mids a stop and a half, ONI Shadows deepens the shadows, ONI Highlights brightens the lights; a paper prints as that paper would. On a colour photo, Colour compression calms the most vivid colours; Black lift raises the black, White lift lowers the white."
+msgstr "ONI Flat es la inversión desnuda. ONI Default sube los medios tonos un paso y medio, ONI Shadows ahonda las sombras, ONI Highlights aclara las luces; un papel positiva como lo haría ese papel. En una foto en color, la compresión del color calma los colores más vivos; Negro elevado sube el negro, Blanco rebajado baja el blanco."
 
 #: crates/oni-ui/ui/panel/color_tab.slint
 msgid "Colour compression"
@@ -5385,7 +5389,7 @@ msgid "Zones: {shares}"
 msgstr "Zonas: {shares}"
 
 #: crates/oni-app/src/app/zoning.rs
-msgid "Out of the print’s reach: {zones}"
+msgid "Out of the print's reach: {zones}"
 msgstr "Fuera del alcance de la copia: {zones}"
 
 #: crates/oni-app/src/app.rs
