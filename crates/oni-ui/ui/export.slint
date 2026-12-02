@@ -4,6 +4,7 @@ import { News } from "help.slint";
 import { Flight, Place, Card, CardCorners, Icons, Space, SectionStyle, Facts, ButtonStyle, Label, Engraved, Tone, TextRole, Button, ButtonKind, ButtonSize, Tabs, Toggle, Slider, TextField, Picker, Section, Sheet, Divider, Spacer, Surface, Scroller, ListView, HStack, VStack, Gap, ShellStyle, FormStyle, Field, LcdReadout, PreviewSlot, PickerFace, PopupPanel, SheetHeader, AskSheet, AskRole, Icon, CardStyle, ButtonGroup, GroupAlign, Row, Badge, BadgeTone, FieldLayout, RowKind, RowForm, SizeFields, Picture, Ground, Fit, EdgePrint, SheetFooter, SteadyNote, KnownField, PreviewState } from "ds/ds.slint";
 import { FrameFields, FrameName } from "export_fields.slint";
 import { ExportLine, PaperRow, SheetTile, Exporting } from "export_state.slint";
+import { GreySection } from "export_grey.slint";
 import { PresetPicker, PresetNameSheet } from "export_presets.slint";
 import { Canvas } from "canvas_state.slint";
 export { ExportLine, PaperRow, SheetTile, Exporting, PresetNameSheet }
@@ -236,6 +237,9 @@ export component ExportPanel inherits Surface {
                         picked(i) => { Exporting.sheet-set(i == 1); }
                     }
                 }
+                // A choice of the photos, not of where they go: above the presets, which leave it as it is; shown
+                // where a black and white photo is exported, as the Colour tab shows a colour photo's controls alone.
+                if Exporting.grey-shown: GreySection { }
                 // Shortcuts, not a choice to make: each writes every row below at once and locks none,
                 // and the picker names the one the rows equal.
                 Section {
