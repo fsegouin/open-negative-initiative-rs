@@ -1632,6 +1632,10 @@ msgid "Effects"
 msgstr "Effets"
 
 #: crates/oni-ui/ui/panel/color_tab.slint
+msgid "Vignette darkens the corners, or lightens them below zero."
+msgstr "Vignetage assombrit les coins, ou les éclaircit sous zéro."
+
+#: crates/oni-ui/ui/panel/color_tab.slint
 msgid "Vignette darkens the corners, or lightens them below zero. Chrome greys the colour of the darks and the lights, keeping the mids'."
 msgstr "Vignetage assombrit les coins, ou les éclaircit sous zéro. Chrome grise la couleur des ombres et des lumières, en gardant celle des tons moyens."
 
@@ -1646,6 +1650,10 @@ msgstr "Chrome"
 #: crates/oni-core/src/preset_parameters.rs crates/oni-ui/ui/panel/color_tab.slint
 msgid "Curves"
 msgstr "Courbes"
+
+#: crates/oni-ui/ui/panel/color_tab.slint
+msgid "Draw a curve point by point. On a black and white photo a channel's own curve moves the grey by that channel's share: red about a quarter, green two thirds, blue a sixteenth."
+msgstr "Dessinez une courbe point par point. Sur une photo noir et blanc, la courbe propre à un canal déplace le gris de la part de ce canal : le rouge environ un quart, le vert deux tiers, le bleu un seizième."
 
 #: crates/oni-ui/ui/panel/color_tab.slint
 msgid "Draw a curve point by point. A channel's own curve tints its highlights or its shadows."
@@ -2008,8 +2016,16 @@ msgid "Evens out the light panel's uneven light, whatever the crop. Without it, 
 msgstr "Corrige la lumière inégale du panneau lumineux, quel que soit le recadrage. Sans lui, les coins sortent plus sombres ou teintés."
 
 #: crates/oni-ui/ui/panel/roll_tab.slint crates/oni-ui/ui/prepare.slint
+msgid "Show Amount"
+msgstr "Afficher Quantité"
+
+#: crates/oni-ui/ui/panel/roll_tab.slint crates/oni-ui/ui/prepare.slint
 msgid "Show Amount and Colour"
 msgstr "Afficher Quantité et Couleur"
+
+#: crates/oni-ui/ui/panel/roll_tab.slint crates/oni-ui/ui/prepare.slint
+msgid "Hide Amount"
+msgstr "Masquer Quantité"
 
 #: crates/oni-ui/ui/panel/roll_tab.slint crates/oni-ui/ui/prepare.slint
 msgid "Hide Amount and Colour"
@@ -2110,6 +2126,10 @@ msgstr "Vignetage"
 #: crates/oni-ui/ui/panel/roll_tab.slint
 msgid "Filtration"
 msgstr "Filtration"
+
+#: crates/oni-ui/ui/panel/roll_tab.slint
+msgid "The roll's filters, as an enlarger's: they reach every photo of the roll. On a black and white photo a filter moves the grey by its channel's share: red about a quarter, green two thirds, blue a sixteenth."
+msgstr "Les filtres de la pellicule, comme ceux d’un agrandisseur : ils touchent toutes les photos de la pellicule. Sur une photo noir et blanc, un filtre déplace le gris de la part de son canal : le rouge environ un quart, le vert deux tiers, le bleu un seizième."
 
 #: crates/oni-ui/ui/panel/roll_tab.slint
 msgid "The roll's colour filters, as an enlarger's: they reach every photo of the roll. Temperature and Tint stay each photo's own."
