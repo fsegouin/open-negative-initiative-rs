@@ -1,0 +1,17 @@
+// The canvas's zoom in words: its tag tells a picture enlarged from its preview, whose softness is not the scan's own.
+import { Label, TextRole, Tips } from "ds/ds.slint";
+import { Canvas } from "canvas_state.slint";
+
+export component ZoomReadout inherits Rectangle {
+    min-width: readout.preferred-width;
+    preferred-width: readout.preferred-width;
+    readout := Label {
+        width: parent.width;
+        height: parent.height;
+        text: Canvas.enlarged ? @tr("{} · preview", Canvas.zoom-label) : Canvas.zoom-label;
+        role: TextRole.value;
+    }
+    TouchArea {
+        changed has-hover => { Tips.hover(self.has-hover && Canvas.enlarged, @tr("Enlarged from its preview: the grain and sharpness are not the file’s own"), self.absolute-position.x, self.absolute-position.y + self.height); }
+    }
+}

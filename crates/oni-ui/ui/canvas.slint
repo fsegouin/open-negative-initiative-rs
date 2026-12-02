@@ -1,6 +1,6 @@
 // The editor's canvas card: the photo the display kernel wrote, its overlays and the keys in its band.
 import { Act } from "act.slint";
-import { Colour, Flight, WalkIn, Card, CardCorners, Picture, Ground, SplitGuide, EdgePrint, FrameOverlay, FrameStyle, CorrectionMark, DustVeil, DustStyle, RingTone, Badge, Button, ButtonGroup, ButtonStyle, GroupAlign, ButtonSize, Label, TextRole, Space, Stroke, CardStyle, Icons, Tone, BadgeTone, Fit, Ring, Trace, TraceTone, Menu, Tips, StatusStyle, ShellStyle } from "ds/ds.slint";
+import { Colour, Flight, WalkIn, Card, CardCorners, Picture, Ground, SplitGuide, EdgePrint, FrameOverlay, FrameStyle, CorrectionMark, DustVeil, DustStyle, RingTone, Badge, Button, ButtonGroup, ButtonStyle, GroupAlign, ButtonSize, Label, TextRole, Space, Stroke, CardStyle, Icons, Tone, BadgeTone, Fit, Ring, Trace, TraceTone, Menu, ShellStyle } from "ds/ds.slint";
 import { StandIn } from "stand_in.slint";
 import { PanelState, PanelTab } from "panel.slint";
 import { Library } from "library.slint";
@@ -13,6 +13,8 @@ import { CanvasKeys } from "canvas_keys.slint";
 import { Canvas, Mark } from "canvas_state.slint";
 import { BasePick } from "base_pick.slint";
 import { ScratchPick } from "scratch_pick.slint";
+import { ZonesKey, ZonesLayer } from "zones_layer.slint";
+import { ZoomReadout } from "zoom_readout.slint";
 export { Canvas, Mark }
 
 export component CanvasCard inherits Card {
@@ -110,6 +112,7 @@ export component CanvasCard inherits Card {
             size: Canvas.number-size;
             ink: Canvas.inks.number;
         }
+        ZonesLayer { width: parent.width; height: parent.height; shift: walk.shift; fade: walk.fade; }
         // A pinch zooms about its centre; a drag pans, a double click toggles 100 %.
         ScaleRotateGestureHandler {
             width: parent.width;
@@ -350,20 +353,8 @@ export component CanvasCard inherits Card {
         HorizontalLayout {
             spacing: Space.s;
             if Canvas.hz != "": Label { text: Canvas.hz; role: TextRole.value; }
-            // The tag tells a picture enlarged from its preview, whose softness is not the scan's own.
-            Rectangle {
-                min-width: readout.preferred-width;
-                preferred-width: readout.preferred-width;
-                readout := Label {
-                    width: parent.width;
-                    height: parent.height;
-                    text: Canvas.enlarged ? @tr("{} · preview", Canvas.zoom-label) : Canvas.zoom-label;
-                    role: TextRole.value;
-                }
-                TouchArea {
-                    changed has-hover => { Tips.hover(self.has-hover && Canvas.enlarged, @tr("Enlarged from its preview: the grain and sharpness are not the file’s own"), self.absolute-position.x, self.absolute-position.y + self.height); }
-                }
-            }
+            ZoomReadout { }
+            ZonesKey { clicked => { root.menu(Act.zones); } }
             ButtonGroup {
                 align: GroupAlign.center;
                 Button { has-icon: true; square: true; on-canvas: true; size: ButtonSize.mini; icon: Icons.zoom-out; enabled: Canvas.can-zoom-out; help: @tr("Zoom Out ({})", KeyWords.command + "−"); clicked => { root.menu(Act.smaller); } }

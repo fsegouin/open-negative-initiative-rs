@@ -21,6 +21,7 @@ pub use tiles::Laid;
 mod view;
 mod windows;
 mod scans;
+mod zoning;
 mod edge;
 pub(crate) use edge::rebuilt_edge;
 pub(crate) use view::{AHEAD, FULL_SCANS};

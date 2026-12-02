@@ -198,14 +198,6 @@ msgid "Hide the Library ({})"
 msgstr "Masquer la photothèque ({})"
 
 #: crates/oni-ui/ui/canvas.slint
-msgid "{} · preview"
-msgstr "{} · aperçu"
-
-#: crates/oni-ui/ui/canvas.slint
-msgid "Enlarged from its preview: the grain and sharpness are not the file’s own"
-msgstr "Agrandie depuis son aperçu : le grain et la netteté ne sont pas ceux du fichier"
-
-#: crates/oni-ui/ui/canvas.slint
 msgid "Zoom Out ({})"
 msgstr "Zoom arrière ({})"
 
@@ -1302,6 +1294,10 @@ msgstr "Dissocier"
 #: crates/oni-app/src/organise/cells.rs crates/oni-ui/ui/menus.slint
 msgid "New Project from This Photo"
 msgstr "Nouveau projet à partir de cette photo"
+
+#: crates/oni-app/src/app/menus.rs crates/oni-ui/ui/menus.slint
+msgid "Show the Zones"
+msgstr "Afficher les zones"
 
 #: crates/oni-app/src/app/presets/shelf.rs crates/oni-ui/ui/menus.slint
 msgid "Apply"
@@ -3192,6 +3188,22 @@ msgstr "Votre année, prête à partager"
 msgid "Post the cards in your story and tag {} with {}. A click on a card saves it alone."
 msgstr "Publiez les cartes en story et identifiez {} avec {}. Un clic sur une carte l’enregistre seule."
 
+#: crates/oni-ui/ui/zones_layer.slint
+msgid "Hide the Zones ({})"
+msgstr "Masquer les zones ({})"
+
+#: crates/oni-ui/ui/zones_layer.slint
+msgid "Show the Zones ({})"
+msgstr "Afficher les zones ({})"
+
+#: crates/oni-ui/ui/zoom_readout.slint
+msgid "{} · preview"
+msgstr "{} · aperçu"
+
+#: crates/oni-ui/ui/zoom_readout.slint
+msgid "Enlarged from its preview: the grain and sharpness are not the file’s own"
+msgstr "Agrandie depuis son aperçu : le grain et la netteté ne sont pas ceux du fichier"
+
 #: crates/oni-app/src/adobe_dng.rs
 msgid "Adobe DNG Converter wrote no DNG."
 msgstr "Adobe DNG Converter n’a écrit aucun DNG."
@@ -3881,6 +3893,10 @@ msgstr "Terminer la correction"
 #: crates/oni-app/src/app/menus.rs
 msgid "Unmirror"
 msgstr "Annuler le retournement"
+
+#: crates/oni-app/src/app/menus.rs
+msgid "Hide the Zones"
+msgstr "Masquer les zones"
 
 #: crates/oni-app/src/app/menus.rs
 msgid "Undo {action}"
@@ -5355,6 +5371,22 @@ msgid "{n} card saved"
 msgid_plural "{n} cards saved"
 msgstr[0] "{n} carte enregistrée"
 msgstr[1] "{n} cartes enregistrées"
+
+#: crates/oni-app/src/app/zoning.rs
+msgid "Zones show on one photo at a time"
+msgstr "Les zones s’affichent sur une seule photo à la fois"
+
+#: crates/oni-app/src/app/zoning.rs
+msgid "Zones: none measured"
+msgstr "Zones : aucune mesurée"
+
+#: crates/oni-app/src/app/zoning.rs
+msgid "Zones: {shares}"
+msgstr "Zones : {shares}"
+
+#: crates/oni-app/src/app/zoning.rs
+msgid "Out of the print’s reach: {zones}"
+msgstr "Hors de portée du tirage : {zones}"
 
 #: crates/oni-app/src/app.rs
 msgid "Another Roll"

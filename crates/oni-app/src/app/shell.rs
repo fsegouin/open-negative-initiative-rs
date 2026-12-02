@@ -193,6 +193,7 @@ impl Shell {
             pasteboard: options.pasteboard,
             board_seen: None,
             screen_gamut: false,
+            zones: zoning::Overlay::opened(&Preferences::load(&options.support)),
             support: options.support.clone(),
             phone_offered: options.phone,
             scanners: options.scanners,
@@ -260,6 +261,7 @@ impl Shell {
                     }
                     c.publish(true);
                     c.publish_bar();
+                    c.publish_zones_switch();
                 }
             }),
             step(marked("Counting the ONI Trash"), {
