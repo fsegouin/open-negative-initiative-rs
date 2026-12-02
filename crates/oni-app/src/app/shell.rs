@@ -261,7 +261,7 @@ impl Shell {
                     }
                     c.publish(true);
                     c.publish_bar();
-                    c.publish_zones_switch();
+                    c.publish_zones();
                 }
             }),
             step(marked("Counting the ONI Trash"), {

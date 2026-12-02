@@ -102,6 +102,7 @@ impl Ctl {
         self.publish_filter();
         self.publish_place();
         self.publish_news();
+        self.publish_zones();
     }
 
     pub(super) fn publish_settings(&self) {
