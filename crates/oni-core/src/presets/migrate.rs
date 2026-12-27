@@ -3,6 +3,7 @@
 
 use super::*;
 use oni_settings::atomic;
+use oni_settings::migrate::{Standing, origin};
 
 /// The old per-tab groups, read off what applying them did then.
 pub(super) fn legacy_rows(group: &str) -> &'static [&'static str] {
@@ -85,9 +86,10 @@ pub fn brought(directory: &Path) -> usize {
     let mut count = 0;
     for path in files(directory) {
         let Ok(old) = std::fs::read(&path) else { continue };
-        let named = serde_json::from_slice::<Value>(&old).ok().is_some_and(|v| v.get("format").and_then(Value::as_str) == Some(FORMAT));
+        let stored = serde_json::from_slice::<Value>(&old).ok();
+        let named = stored.as_ref().is_some_and(|v| v.get("format").and_then(Value::as_str) == Some(FORMAT));
         let version = oni_settings::document::version_of(&old).unwrap_or(0);
-        if (named && version == VERSION) || version > VERSION {
+        if !matches!(origin::classified(version, named, || stored), Standing::Older(_)) {
             continue;
         }
         let Some(preset) = decode(&old) else { continue };

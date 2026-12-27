@@ -6,7 +6,8 @@ use oni_measure::scratch::{self, Band, trace};
 use oni_settings::cg::Point;
 use oni_settings::frame::Scratch;
 
-mod film;
+pub(super) mod film;
+mod reread;
 mod sensitivity;
 
 /// What the tool says above its key.
@@ -39,6 +40,8 @@ pub(in crate::app) struct Scratching {
     armed: bool,
     /// The repaired scratch its row is under the hand for.
     shown: Option<oni_settings::id::Id>,
+    /// The photos whose bare film is being read on another reading of their file.
+    rereads: reread::Rereads,
 }
 
 /// Two paths nearer than this across them, in pixels of the scan, are one scratch.
@@ -253,11 +256,9 @@ impl Scratching {
     /// under way never answers a later click.
     pub(in crate::app) fn leave(&mut self) {
         let ask = self.ask + 1;
-        *self = Scratching { ask, sensitivity: self.sensitivity, ..Scratching::default() };
+        *self = Scratching { ask, sensitivity: self.sensitivity, rereads: std::mem::take(&mut self.rereads), ..Scratching::default() };
     }
-}
 
-impl Scratching {
     fn words(&self) -> &'static str {
         match self.said {
             Said::Click => tr("Click a long scratch on the photo."),
@@ -288,13 +289,12 @@ fn refusal(s: &oni_settings::PipelineSettings) -> Option<&'static str> {
 fn keeping(s: &oni_settings::PipelineSettings, found: Scratch) -> Option<oni_settings::PipelineSettings> {
     let base = scratch::base::light(s)?;
     let mut next = s.clone();
-    next.scratches.push(Scratch { base, ..found });
+    next.scratches.push(Scratch { base, reading: Some(s.film_reading()), ..found });
     Some(next)
 }
 
-/// The scratch through `at`, in fractions of a scan of `size` that `read` gives back by left, top, width and height: the
-/// stronger of its paths along and across the scan, with its light however faint, read on green, the most lit; an
-/// error where the scan could not be read.
+/// The scratch through `at` (fractions of a scan of `size`; `read` takes left, top, width, height), with its light however
+/// faint: the stronger of its paths along and across, read on green, the most lit. An error where the scan is unread.
 fn sought(size: (usize, usize), at: Point, read: impl Fn([usize; 4]) -> Result<Vec<[f32; 4]>, String>) -> Result<Option<(Vec<Point>, f64)>, String> {
     let (w, h) = size;
     let (x, y) = (at.x * w as f64, at.y * h as f64);

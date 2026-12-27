@@ -68,21 +68,39 @@ impl EditorStore {
         self.lay_on(members, moved, move |_| label.clone())
     }
 
-    /// The clear film picked on the open frame for its roll's scratches: its `light` on every frame of its roll, each as
-    /// its own capture was exposed, and nothing else moved, one step named `label`.
+    /// The clear film picked on the open frame for its roll's scratches: its `light` on every frame of its roll read as it
+    /// is, each at its own exposure, its scratches measured on another reading with it, one step named `label`.
     pub fn lay_clear_film(&mut self, light: [f32; 3], label: &str) -> usize {
-        let key = self.roll_key();
-        let members: Vec<String> = match &key {
-            Some(key) => self.measured_with(key.clone()).into_iter().collect(),
-            None => self.path().map(str::to_string).into_iter().collect(),
-        };
+        let Some(path) = self.path().map(str::to_string) else { return 0 };
         let from = PipelineSettings { clear_film: Some(light), ..self.settings.clone() };
-        let label = label.to_string();
+        self.lay_film_light(&path, &from, label, |s, light| PipelineSettings { clear_film: Some(light), ..s.clone() }.measured_on(light))
+    }
+
+    /// The clear film `from` holds for the photo at `path`, laid by `then` on every frame of its roll read as `from` is, as
+    /// each one's own exposure lets it through, one step named `label`.
+    pub fn lay_film_light(
+        &mut self,
+        path: &str,
+        from: &PipelineSettings,
+        label: &str,
+        then: impl Fn(&PipelineSettings, [f32; 3]) -> PipelineSettings + Send + Sync + 'static,
+    ) -> usize {
+        let key = RollKey::of(path, from);
+        let mut members = key.clone().map(|key| self.measured_beside(key, path)).unwrap_or_default();
+        // The photo itself always, a library since turned to other folders listing none of its roll.
+        members.insert(path.to_string());
+        let members: Vec<String> = members.into_iter().collect();
+        let (from, label) = (from.clone(), label.to_string());
         let laid = move |p: &str, s: &PipelineSettings| {
-            let on_roll = RollKey::of(p, s) == key;
-            PipelineSettings { clear_film: if on_roll { s.clear_film_from(&from) } else { s.clear_film }, ..s.clone() }
+            let alike = RollKey::of(p, s) == key && s.film_reading() == from.film_reading();
+            s.clear_film_from(&from).filter(|_| alike).map_or_else(|| s.clone(), |light| then(s, light))
         };
         self.lay_on(&members, laid, move |_| label.clone())
+    }
+
+    /// Whether the open frame reads its file otherwise than its last step left it: the step under way is that change's.
+    pub fn reading_under_way(&self) -> bool {
+        self.recorded.film_reading() != self.settings.film_reading()
     }
 
     /// The conversion mode on every target; the open frame alone takes it as its own edit.
@@ -216,9 +234,10 @@ impl EditorStore {
         let deferred = self.deferred(Written::default(), paths, finish, move |_, loaded| {
             let mut joined = roll_settings::copied(&all, &donor, loaded);
             joined.roll_reference = Some(reference.clone());
-            joined.clear_film = joined.clear_film_from(&donor);
             // The windows were placed on the decode the roll read; a joining RAW keeps no primaries.
             joined.primaries_converted = donor.primaries_converted && !loaded.decoded_from_mosaic;
+            let alike = joined.film_reading() == donor.film_reading();
+            joined.clear_film = joined.clear_film_from(&donor).filter(|_| alike);
             Some(joined)
         });
         self.launched(deferred)

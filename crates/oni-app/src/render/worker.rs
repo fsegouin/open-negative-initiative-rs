@@ -14,7 +14,7 @@ pub struct Job {
     pub asked: Instant,
     /// What the canvas shows; none renders the whole preview.
     pub view: Option<View>,
-    /// Compare's before, the bar's reset frame with the dust kept, rendered on the same view.
+    /// Compare's before, the bar's reset frame with its dust and scratches bare, rendered on the same view.
     pub reference: Option<PipelineSettings>,
     /// A gesture holds the frame: the input histograms read the small measuring copy.
     pub held: bool,

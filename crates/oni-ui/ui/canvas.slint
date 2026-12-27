@@ -46,6 +46,14 @@ export component CanvasCard inherits Card {
             menu.show();
         }
     }
+    // In De-dust a scroll with Shift held sizes the brush, the photo held still; with ⌘ it still zooms.
+    function wheeled(event: PointerScrollEvent, x: length, y: length) -> EventResult {
+        if (Canvas.painting && event.modifiers.shift && !event.modifiers.control) {
+            Canvas.brush-scrolled(event.delta-x, event.delta-y);
+            return EventResult.accept;
+        }
+        return Canvas.scrolled(event.delta-x, event.delta-y, x, y, event.modifiers.control) ? EventResult.accept : EventResult.reject;
+    }
     Rectangle {
         x: CardStyle.padding;
         y: CardStyle.padding;
@@ -136,7 +144,7 @@ export component CanvasCard inherits Card {
                 }
                 moved => { Canvas.dragged(self.mouse-x, self.mouse-y); }
                 scroll-event(event) => {
-                    Canvas.scrolled(event.delta-x, event.delta-y, self.mouse-x, self.mouse-y, event.modifiers.control) ? EventResult.accept : EventResult.reject
+                    root.wheeled(event, self.mouse-x, self.mouse-y)
                 }
             }
         }
@@ -270,7 +278,7 @@ export component CanvasCard inherits Card {
                     }
                 }
                 scroll-event(event) => {
-                    Canvas.scrolled(event.delta-x, event.delta-y, self.mouse-x, self.mouse-y, event.modifiers.control) ? EventResult.accept : EventResult.reject
+                    root.wheeled(event, self.mouse-x, self.mouse-y)
                 }
             }
         }

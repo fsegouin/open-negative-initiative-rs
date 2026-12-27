@@ -2,24 +2,27 @@
 //! so where two overlap they hold the same pixels and no seam shows.
 
 use super::Correction;
-use crate::PipelineSettings;
+use crate::{PipelineSettings, Reading};
 use crate::cg::Point;
 use crate::id::Id;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 
-/// A long scratch to repair: its path in fractions of the scan before stage 0, as a dust stroke's, and the light its
-/// roll's bare film read in the decode as it was measured, so a base picked since leaves the repair as it was seen.
+/// A long scratch to repair: its path in fractions of the scan before stage 0, as a dust stroke's, and the light bare
+/// film read in the decode it was measured on, which a base picked since never moves.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Scratch {
     pub id: Id,
     pub path: Vec<Point>,
     pub base: [f32; 3],
+    /// The reading `base` is light in (`Reading::film`): on another it is measured again once that one's light is known.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub reading: Option<u64>,
 }
 
 impl Scratch {
     pub fn new(path: Vec<Point>, base: [f32; 3]) -> Self {
-        Scratch { id: Id::new(), path, base }
+        Scratch { id: Id::new(), path, base, reading: None }
     }
 
     /// The columns between two points of a kept path, in pixels of the scan.
@@ -47,6 +50,28 @@ impl PipelineSettings {
     /// are copied from film whose scratches are repaired.
     pub fn repairs(&self) -> impl Iterator<Item = Cow<'_, Correction>> {
         self.scratches.iter().flat_map(Scratch::parts).map(Cow::Owned).chain(self.corrections.iter().map(Cow::Borrowed))
+    }
+
+    /// The reading bare film's light stands on here.
+    pub fn film_reading(&self) -> u64 {
+        Reading::of(self).film()
+    }
+
+    /// `self`, once `before`, its clear film kept only while its file is read as it was picked: on another decode it is
+    /// another light, asked again.
+    pub fn keeping_film(mut self, before: &PipelineSettings) -> PipelineSettings {
+        self.clear_film = self.clear_film.filter(|_| self.film_reading() == before.film_reading());
+        self
+    }
+
+    /// Each scratch measured on another reading than this one moved onto `light`, bare film's as this decode holds it, and
+    /// named anew as its patches lie on the light it had; one measured on this reading keeps its own.
+    pub fn measured_on(mut self, light: [f32; 3]) -> PipelineSettings {
+        let now = Some(self.film_reading());
+        for one in self.scratches.iter_mut().filter(|one| one.reading != now) {
+            (one.id, one.base, one.reading) = (Id::new(), light, now);
+        }
+        self
     }
 
     /// The clear film `from` holds as this photo's decode does: the same film, its light moved by what this capture was

@@ -84,7 +84,7 @@ impl KitState {
             TldbSite::Real => oni_tldb::SITE,
             TldbSite::Simulated(site) => site.as_str(),
         };
-        Some(Service::new(site, crate::updates::version()))
+        Some(Service::new(site, crate::version::version()))
     }
 
     /// Where a piece of the catalogue stands against the Kit and the sheet's picks.

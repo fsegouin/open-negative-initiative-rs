@@ -61,7 +61,17 @@ pub fn copied(fields: &BTreeSet<Field>, donor: &PipelineSettings, target: &Pipel
                 out.inverted_source = donor.inverted_source;
                 out.virtual_film = donor.virtual_film;
             }
-            Field::SourceEncoding => out.source_encoding = donor.source_encoding,
+            Field::SourceEncoding if out.source_encoding != donor.source_encoding => {
+                out.source_encoding = donor.source_encoding;
+                // Read on the encoding left, the clear film is the donor's on this one, where the donor holds it.
+                let alike = donor.film_reading() == out.film_reading();
+                out.clear_film = out.clear_film.and_then(|_| out.clear_film_from(donor)).filter(|_| alike);
+                out = match out.clear_film {
+                    Some(film) => out.measured_on(film),
+                    None => out,
+                };
+            }
+            Field::SourceEncoding => {}
             Field::FlatField => out.flat_field = donor.flat_field.clone(),
             Field::Gains => out.gains = donor.gains,
             Field::DensityCeiling => out.density_ceiling = donor.density_ceiling,

@@ -27,6 +27,10 @@ impl Live {
         self.last = None;
     }
 
+    pub fn is_empty(&self) -> bool {
+        self.points.is_empty()
+    }
+
     pub fn take(&mut self) -> Vec<(f64, f64)> {
         let points = std::mem::take(&mut self.points);
         self.clear();

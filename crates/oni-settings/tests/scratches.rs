@@ -5,7 +5,7 @@ use oni_fixtures::scratch;
 use oni_settings::cg::Point;
 use oni_settings::document::{self, VERSION};
 use oni_settings::frame::Scratch;
-use oni_settings::migrate::{self, Facts, Outcome, chain};
+use oni_settings::migrate::{self, Facts, Outcome, chain, origin};
 use oni_settings::{ConversionMode, Date, Document, PipelineSettings, Version, sidecar};
 use serde_json::{Value, json};
 
@@ -20,13 +20,14 @@ fn read(document: &Value) -> PipelineSettings {
 #[test]
 fn a_scratch_is_written_with_its_path_and_base_and_a_photo_storing_none_reads_none_whatever_its_format() {
     let rest = PipelineSettings::rest(ConversionMode::Negative, true);
-    let repaired = PipelineSettings { scratches: vec![Scratch::new(vec![Point::new(0.02, 0.221), Point::new(0.98, 0.229)], [0.41, 0.36, 0.29])], ..rest.clone() };
+    let line = Scratch::new(vec![Point::new(0.02, 0.221), Point::new(0.98, 0.229)], [0.41, 0.36, 0.29]);
+    let repaired = PipelineSettings { scratches: vec![Scratch { reading: Some(rest.film_reading()), ..line }], ..rest.clone() };
     let written = stored(&repaired);
-    assert_eq!(read(&written).scratches, repaired.scratches, "its name, its path and the base it was measured on");
-    assert!(VERSION >= chain::SCRATCHES_VERSION && written["version"] == json!(VERSION));
+    assert_eq!(read(&written).scratches, repaired.scratches, "its name, its path, the base it was measured on and the reading that base is light in");
+    assert!(VERSION >= chain::SCRATCH_READINGS_VERSION && written["version"] == json!(VERSION));
     let bare = stored(&rest);
     assert!(bare["settings"].get("scratches").is_none(), "none is written without a scratch");
-    for version in [chain::SCRATCHES_VERSION - 1, VERSION] {
+    for version in [origin::SHARED_VERSION, origin::TWICE_GIVEN_VERSION, VERSION] {
         let mut older = bare.clone();
         older["version"] = json!(version);
         assert_eq!(read(&older), rest, "{version}");
@@ -64,6 +65,12 @@ fn a_sidecar_of_format_95_keeps_its_versions_and_its_scratches_whichever_build_w
         let photo = dir.join(format!("{name}.tif"));
         std::fs::write(&photo, b"").unwrap();
         let document = Document { versions: versions.clone(), ..Document::of(settings.clone()) };
+        // What it reads back as: each base kept as light on the photo's own reading.
+        let on_reading = |mut s: PipelineSettings| {
+            let now = s.film_reading();
+            s.scratches.iter_mut().for_each(|one| one.reading = Some(now));
+            s
+        };
         let mut stored: Value = serde_json::from_slice(&document::encode(&document).unwrap()).unwrap();
         stored["version"] = json!(95);
         std::fs::write(sidecar::url_for(&photo), serde_json::to_vec(&stored).unwrap()).unwrap();
@@ -71,6 +78,8 @@ fn a_sidecar_of_format_95_keeps_its_versions_and_its_scratches_whichever_build_w
         let filed: Value = serde_json::from_slice(&std::fs::read(sidecar::url_for(&photo)).unwrap()).unwrap();
         assert_eq!(filed["version"], json!(VERSION), "{name}");
         let read = sidecar::read(&photo, false).unwrap();
+        let settings = on_reading(settings);
+        let versions: Vec<Version> = versions.into_iter().map(|v| Version { settings: on_reading(v.settings), ..v }).collect();
         assert_eq!((&read.settings, &read.versions), (&settings, &versions), "{name}");
         // Twin: the same file without what its build added reads as another photo.
         stored["settings"].as_object_mut().unwrap().remove("scratches");
@@ -80,4 +89,28 @@ fn a_sidecar_of_format_95_keeps_its_versions_and_its_scratches_whichever_build_w
         assert_ne!((&bare.settings, &bare.versions), (&settings, &versions), "{name}");
     }
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A file of this build's first format is brought by its own steps from that number: a step it holds never runs on it again,
+/// whatever format comes next.
+#[test]
+fn a_file_of_this_builds_first_format_takes_no_step_it_already_holds() {
+    let rest = PipelineSettings::rest(ConversionMode::Monochrome, false);
+    let line = Scratch::new(vec![Point::new(0.02, 0.221), Point::new(0.98, 0.229)], [0.41, 0.36, 0.29]);
+    let unstamped = PipelineSettings { scratches: vec![line], ..rest.clone() };
+    let mut file: Value = serde_json::from_slice(&document::encode(&Document::of(unstamped)).unwrap()).unwrap();
+    // Without its name, a file of the current format takes the steps as an older one does.
+    file.as_object_mut().unwrap().remove("format");
+    let stamps = |version: i64| {
+        let mut file = file.clone();
+        file["version"] = json!(version);
+        let bytes = serde_json::to_vec(&file).unwrap();
+        let sidecar = migrate::reading(&bytes, &Facts::bare(false), false).unwrap().0.document;
+        [read(&file), sidecar.settings].map(|s| s.scratches[0].reading)
+    };
+    assert_eq!(stamps(origin::FIRST_VERSION), [None; 2]);
+    // Twins: a file either build wrote before it takes the step.
+    for version in [origin::SHARED_VERSION, origin::TWICE_GIVEN_VERSION] {
+        assert_eq!(stamps(version), [Some(rest.film_reading()); 2], "{version}");
+    }
 }

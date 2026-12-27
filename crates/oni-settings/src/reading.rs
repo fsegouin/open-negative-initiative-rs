@@ -29,6 +29,13 @@ impl Reading {
         Reading { primaries_converted, source_encoding: s.source_encoding, passes: s.rgb_passes.clone(), slide, camera_channels: s.camera_channels }
     }
 
+    /// The stamp of what bare film's light stands on: the colours, the encoding, and three passes or one shot, whichever
+    /// files they are.
+    pub fn film(&self) -> u64 {
+        let nameless = |_: &RgbPasses| RgbPasses { red: String::new(), green: String::new(), blue: String::new(), registration: None };
+        Reading { passes: self.passes.as_ref().map(nameless), ..self.clone() }.stamp()
+    }
+
     /// FNV-1a over the reading: another reading stamps another decode.
     pub fn stamp(&self) -> u64 {
         let bytes = serde_json::to_vec(self).unwrap_or_default();
@@ -46,5 +53,18 @@ mod tests {
         assert!(serde_json::to_value(&rest).unwrap().get("camera_channels").is_none(), "the rest writes no key, so a stamp already cut stays");
         // Twin: the camera's own channels are another decode.
         assert_ne!(Reading { camera_channels: true, ..rest.clone() }.stamp(), rest.stamp());
+    }
+
+    #[test]
+    fn bare_film_gives_one_light_whatever_files_the_passes_are_and_another_on_another_reading() {
+        let passes = |red: &str| Some(RgbPasses { red: red.into(), green: "G.NEF".into(), blue: "B.NEF".into(), registration: None });
+        let (a, b) = (Reading { passes: passes("A.NEF"), ..Reading::default() }, Reading { passes: passes("R.NEF"), ..Reading::default() });
+        assert_eq!(a.film(), b.film());
+        // Twins: the decodes are two, and one shot, another encoding or the camera's own channels give another light.
+        assert_ne!(a.stamp(), b.stamp());
+        let encoded = Reading { source_encoding: Some(SourceEncoding::Linear), ..a.clone() };
+        for other in [Reading::default(), encoded, Reading { camera_channels: true, ..a.clone() }] {
+            assert_ne!(other.film(), a.film(), "{other:?}");
+        }
     }
 }

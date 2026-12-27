@@ -157,6 +157,8 @@ pub struct Receiver {
 impl Receiver {
     pub async fn start(config: ReceiverConfig) -> io::Result<(Self, mpsc::UnboundedReceiver<Event>)> {
         tokio::fs::create_dir_all(&config.destination).await?;
+        let destination = config.destination.clone();
+        tokio::task::spawn_blocking(move || crate::inbox::reclaimed(&destination)).await.map_err(io::Error::other)?;
         let tls = crate::tls::server_config(&config.identity).map_err(io::Error::other)?;
         let listener = TcpListener::bind((config.bind, config.port)).await?;
         let local_addr = listener.local_addr()?;

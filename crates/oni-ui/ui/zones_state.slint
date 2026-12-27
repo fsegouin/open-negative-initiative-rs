@@ -1,10 +1,13 @@
 // The Zone System's state, which Rust lays from each render's own zones.
 import { ZoneLabel, ZoneSlot } from "ds/ds.slint";
+import { Canvas } from "canvas_state.slint";
 
 export global Zones {
     // The switch, lit on its key and kept between launches; what the readout says while it can show no zones.
     in property <bool> on;
     in property <string> note;
+    // A tool on the canvas, under which no render measures a zone: neither the overlay nor the strip shows.
+    out property <bool> under-tool: Canvas.cropping || Canvas.painting || Canvas.scratching || Canvas.picking-base;
     // The open photo's zones as its last render measured them: the grid, the lines in cells, the numerals.
     in property <bool> laid;
     in property <float> columns;

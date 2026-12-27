@@ -57,10 +57,6 @@ serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 # A contact sheet's numbers, heading and signature set into its file, in the interface's face and the brand's.
 swash = "0.2"
-# `Updates`: the appcast read, each archive's EdDSA signature checked before it is kept, Windows' unpacked.
-roxmltree = "0.21"
-ring = "0.17"
-zip.workspace = true
 slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "renderer-software", "software-renderer-path", "backend-winit", "accessibility", "renderer-femtovg-wgpu", "unstable-wgpu-30", "unstable-winit-030"] }
 # The interface's frames, each stage timed, which the benches read (`vendor/i-slint-renderer-femtovg`).
 i-slint-renderer-femtovg = { version = "=1.19.1", default-features = false }

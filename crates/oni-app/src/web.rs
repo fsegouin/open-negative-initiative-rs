@@ -16,7 +16,7 @@ fn builder() -> reqwest::ClientBuilder {
     PROVIDER.call_once(|| {
         let _ = rustls::crypto::ring::default_provider().install_default();
     });
-    reqwest::Client::builder().user_agent(crate::updates::user_agent())
+    reqwest::Client::builder().user_agent(crate::version::user_agent())
 }
 
 fn client() -> Result<reqwest::Client, String> {
@@ -32,14 +32,6 @@ pub fn text(url: &str) -> Result<String, String> {
     run(async {
         let response = client()?.get(url).send().await.map_err(|e| e.to_string())?.error_for_status().map_err(|e| e.to_string())?;
         response.text().await.map_err(|e| e.to_string())
-    })
-}
-
-/// A body read whole, as bytes: the update feed and the archive it names.
-pub fn bytes(url: &str) -> Result<Vec<u8>, String> {
-    run(async {
-        let response = client()?.get(url).send().await.map_err(|e| e.to_string())?.error_for_status().map_err(|e| e.to_string())?;
-        response.bytes().await.map(|b| b.to_vec()).map_err(|e| e.to_string())
     })
 }
 

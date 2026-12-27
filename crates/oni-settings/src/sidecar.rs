@@ -225,7 +225,7 @@ impl Loaded {
     /// A document as a read gives it.
     pub fn of(document: Document, writable: bool, held_back: Option<Refusal>) -> Loaded {
         Loaded {
-            writable: writable && document.version <= document::VERSION,
+            writable: writable && document.version == document::VERSION,
             is_new: false,
             settings: document.settings.on_offered_film(),
             imported_at: document.imported_at,

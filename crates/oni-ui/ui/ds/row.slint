@@ -115,6 +115,8 @@ export component Row inherits Rectangle {
     property <Tone> ink: root.heading || root.faint ? Tone.tertiary : root.quiet && !root.selected && !root.picked ? Tone.secondary : Tone.primary;
     accessible-role: list-item;
     accessible-label: root.title;
+    accessible-item-selectable: !root.heading;
+    accessible-item-selected: root.selected || root.picked || (root.choice && root.checked);
     accessible-description: root.unprepared ? @tr("Not prepared yet") : "";
     // A title cut short shows whole under the pointer, where the row says nothing else there.
     property <bool> cut;

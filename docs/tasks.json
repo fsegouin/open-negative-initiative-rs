@@ -16862,5 +16862,75 @@
     "title": "A black and white photo exports in one grey channel: a 16-bit greyscale TIFF or an 8-bit greyscale JPEG under its space's grey profile",
     "status": "done",
     "detail": "A black and white photo was written as RGB with three equal channels; labs and archives want one channel, smaller and grey to every reader. The export's Greyscale block, above the presets, holds a switch, One grey channel, off by default and kept with the export's settings (`exportSettings` gains `greyscale`, read off when absent, so every stored setting and saved preset reads as before). It shows where a black and white photo is exported (`PipelineSettings::is_monochrome`), none on colour photos alone, as the Colour tab shows a black and white photo no colour control; it is offered only when every photo is black and white, each in a file of its own, on sRGB, Display P3, Adobe RGB or ProPhoto, and its note says why not otherwise: a mixed batch, a contact sheet (its orange numbers) or a printer's profile (its paper correction), every file then in colour whatever the stored choice (`export::in_colour`, laid by `write_one`, `write_batch`, the sheet's writer and the estimate). The built-in presets name a destination and leave the switch as it is; a preset of one's own keeps it as saved. The grey is the colour file's luminance in its space: each channel clipped as the colour file writes it, weighed by the space's own Y and laid on its curve (`Space::grey_encoded`), under a version 4 grey profile holding that curve (the sRGB curve for sRGB and Display P3, Adobe RGB's 563/256 gamma, ProPhoto's 1.8) on a D50 white. TIFF: SamplesPerPixel 1, BitsPerSample 16, BlackIsZero, no alpha; JPEG: one component, the profile in APP2, the HDR gain map laid as on a colour file. Measured: 0.88 to 0.96 of a level off the colour file's luminance in 16-bit and 8-bit alike (tolerance 2 and 1), lcms2 converting the colour file into the grey profile within 1.5e-5 of light. Checks: `oracle::each_grey_profile_holds_its_space_s_curve_and_lcms2_reads_the_colour_file_s_grey_as_ours` (twin: R, G and B averaged alike) and `a_neutral_s_grey_lies_among_its_channels` (twin: ProPhoto's curve); oni-export's `grey` checks, the luminance in every space and format (twins: equal weights, another curve), the TIFF's tags and profile (twin: the colour file), the JPEG's one component and APP2 profile (twin: three components), the weight and the gain map, and a printer's profile writing no grey; `export::grey_tests`, a black and white render written grey within 0.88 of a level of its colour file's luminance (twin: sRGB's curve, 2194 levels off), a colour photo and a mixed batch written in colour with the switch stored on (twin: a black and white batch written grey); the window check `export_grey`, the switch offered, flipped and kept, its notes on a mixed batch and a contact sheet, absent on a colour photo, inside the panel in English, French and Spanish (the compiled interface for the last two). The export's unused `preview` is gone, and the TIFF and JPEG writers take the rendered frame whole."
+  },
+  {
+    "id": 6310,
+    "type": "feature",
+    "title": "Shift and a scroll over the photo size De-dust's brush",
+    "status": "done",
+    "detail": "With the De-dust tool open, a scroll over the photo with Shift held sizes the brush, up or away larger, down smaller, inside its range (4 to 120 px), as ⌘ or Ctrl and the wheel zoom. The step is the zoom's own pace (`viewport::zoom_factor`): a wheel's notch a tenth of the radius, a pixel at least, a slow notch, which macOS gives as a fraction of a line, counted whole; a touch surface a quarter of a percent a point. The longer axis counts (`Wheel::along`), as macOS lays a wheel across while Shift is held; for the same reason a wheel under ⌘ and Shift together zooms by that axis. The ring, the slider and its value follow at once, the size kept once the scroll rests (`once_scroll_rests`, shared with the sliders' scroll). A stroke being painted takes the brush's size at its end, so the scroll changes nothing until then. The Dust & Scratches help says it, in English, French and Spanish. Checks: `dedusting::hands` unit tests (both axes and devices, the notch's least, the touch surface's smoothness, the range's ends, each with its twin) and the window check `dedust_brush` (the brush changed and the view still, twins: a plain scroll pans, ⌘ zooms; the size kept in the preferences and on the next photo; a stroke under way; outside De-dust)."
+  },
+  {
+    "id": 6311,
+    "type": "fix",
+    "title": "A clear film and a scratch's base are light in one reading of the file, and follow it when the file is read otherwise",
+    "status": "done",
+    "detail": "A clear film and each scratch's base are light in the decode they were measured on, yet a camera matrix or a source encoding changed, a reset, a paste, a join or a roll's copy left them on another one, so a repair divided by a film the photo no longer held. `Reading::film` stamps what of a file's reading its light depends on, and a repaired scratch keeps that stamp (`Scratch::reading`). A clear film goes only to the frames read alike (`lay_film_light`, `join_roll`), is dropped by a reset or a paste that reads the file otherwise (`keeping_film`), and goes with the encoding copied to a roll. The Roll tab's camera matrix and encoding (`scratching::reread`) show at once; the film is then read off the interface thread and joins the same step, laid on the photo as it stands so an edit made meanwhile stays, or takes a step of its own where that one is recorded or the photo left, laid on the photo wherever it lies, another folder open or its own renamed meanwhile (`Ctl::followed`), and on the roll's frames the library lists beside it, a file moved before it was opened read where it now lies; turned back before the read lands, the photo takes the light it held. A scratch whose stamp is the photo's never moves; another moves onto the film's light and is named anew, so its patches are made again. A roll's film base serves only a frame read through the matrix or the channels it was measured on (`base::of_roll`). Known limits: a roll's reference does not say its encoding, and an edit made while the film is read shares the change's step. Checks: `reading`, `scratch::base`, `parameters`, `one_path` unit tests and the window check `scratch_film`, each with its twin."
+  },
+  {
+    "id": 6312,
+    "type": "data-safety",
+    "title": "This build numbers its sidecar formats from 10097, and never rewrites a file of the build it is forked from",
+    "status": "done",
+    "detail": "Two builds gave format 97 to different things, and each would have rewritten the other's files as an earlier format, dropping what it does not know. This build's formats start at 10097. `migrate::origin::classified` is the one rule, for sidecars, their folders' sweep, the library's rows and presets: up to 95, the last format both share, and a 97 holding none of the other build's keys (`film`, `lights`, `whites` in a roll's reference, `kept` in a flat-field, versions and the balance's reference included) are brought; 96, a 97 holding one, 98 to 10096 and anything past this format are read and never written. The chain's steps read this build's files at 95 (`origin::shared`), so a step taken from the other build at 96 or later reaches them, and this build's own steps (`own_steps`) run after them on the number stored, so none runs twice; every format from `FIRST_VERSION` on stays its own once the next one comes. A scratch of an earlier format takes its photo's reading. The ledger sweeps every library once more. The roll's Prepare file keeps its own numbering, a newer one refused. Checks: `tests/two_builds.rs`, on 95, both kinds of 97, 96, 98, 108, 10096, 10097 and 10098, what is kept or the file byte for byte; `origin`'s and the presets' unit tests, with their twins."
+  },
+  {
+    "id": 6313,
+    "type": "change",
+    "title": "No update is looked for and nothing is reported on its own",
+    "status": "done",
+    "detail": "The official app would have been offered as an update, without this build's features. The update check, its feeds, the download and its install, and the installation count are gone, with Check for Updates in the Help menu and About, EXPORT's UPDATE face, their texts in the three languages, `scripts/windows-appcast`, the build number only the feed compared, and the dependencies they alone took (roxmltree; ring and zip in oni-app). FEEDBACKS is as it was. Checks: `tests/site.rs`, no address of the project's site in the app but its manual, its contest and a report's (twin: a feed's address), and `settings_rows`, About without the key."
+  },
+  {
+    "id": 6314,
+    "type": "fix",
+    "title": "Late answers land on nothing: a scan stopped, a DNG conversion closed, an Auto Dust search older than a scratch, a scroll begun on another slider",
+    "status": "done",
+    "detail": "A scan stopped as its frames were found still asked for them (`scan_review`); a DNG download or conversion closed, then begun again, took the first one's answer for the second's (`dng_fetched` and `dng_converted` read their own stop); Auto Dust laid strokes found before a scratch was repaired (`Read` holds the scratches); a slider scrolled within the idle of another left the first unreleased (`once_scroll_rests` releases it first). A bench waits for the scratches' patches too (`bench::healed`). Checks: `dedusting::auto` unit test, the window checks `scan_stopped`, `dedust_brush` and `dng`, each with its twin."
+  },
+  {
+    "id": 6315,
+    "type": "fix",
+    "title": "A language picked reaches every text, and every choice tells assistive tools its state",
+    "status": "done",
+    "detail": "The scan's formats, the preset sheet's fixed words, the pause's line and the Kit kept the language they were wired in; `relocalised` lays them again, and two formats named in words are translated. Rows, tabs, menu lines, medals, stocks, known names and the scan's frames say which is selected, a toggle and a latched key that they are checkable. Checks: the window checks `session` and `scanning`, with their twins."
+  },
+  {
+    "id": 6316,
+    "type": "fix",
+    "title": "What a write cut short leaves is cleared by the next one, never a file another ONI still writes",
+    "status": "done",
+    "detail": "A scan, a photo received from a phone and a flat-field mask each stage under a name no later write takes, so one cut short stayed for good. Each folder is swept as a new one begins (`atomic::reclaimed`, `inbox::reclaimed`); every staged file is locked until it is named, and a locked one is left. A scan is staged by `atomic::staged_through` as every other write is. Checks: `file`, `flat_fields`, `inbox` unit tests and oni-localsend's `transfer`, with their twins."
+  },
+  {
+    "id": 6317,
+    "type": "fix",
+    "title": "A tool's frame and tab lie under every sheet",
+    "status": "done",
+    "detail": "The canvas tools' rings (`ModeRings`) were laid after `Sheets`, so De-dust's or Scratches' frame crossed Settings and any other sheet. They are laid before it, over the content, in the window's own space as before; the notice, the tooltips and a photo's flight stay over the sheets. Check: `sheets_over_tools`, none of a tool's frame drawn through Settings, Confirm or Scan, at two window sizes, its twin the frame whole once the sheet closes."
+  },
+  {
+    "id": 6318,
+    "type": "fix",
+    "title": "The Zone System's strip is hidden under a tool, as its overlay is",
+    "status": "done",
+    "detail": "Under Crop, De-dust, Scratches or the film base's pick no render measures a zone, yet the strip under the histogram stayed, eleven zones at 0 %. The overlay and the strip read one condition (`Zones.under-tool`); the histogram takes the strip's height, so nothing under it moves. The strip's band takes its glass from the design system (`ZoneBand`). Check: `zones`, no strip under each tool and the strip back with its shares as it closes."
+  },
+  {
+    "id": 6319,
+    "type": "fix",
+    "title": "The status bar's line keeps its words, and its hint shows whole or not at all",
+    "status": "done",
+    "detail": "At the smallest window in French or Spanish the development pause's line took the row, leaving the photo's name at an ellipsis, and was itself cut before its dates. The line keeps ten steps of 16 points, or its words where they are shorter, and the pause's line is laid only where it fits whole beside it (`StatusBar.hint-whole-only`); the editor's word on editing the whole roll stays, eliding in the room left. Checks: `status_line`, in the three languages at the smallest window and on a wide one, and `prepare_ending`, the editor's hint in French at the smallest window, with their twins."
   }
 ]

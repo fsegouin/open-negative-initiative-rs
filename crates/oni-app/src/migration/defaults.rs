@@ -12,7 +12,7 @@ pub fn plist() -> Option<PathBuf> {
 }
 
 /// The keys taken, each with the type `plutil` must find.
-const KEYS: [(&str, &str); 8] = [
+const KEYS: [(&str, &str); 7] = [
     (oni_export::settings::PREFERENCE_KEY, "string"),
     (crate::app::export_card::ARTIST, "string"),
     (crate::app::export_card::COPYRIGHT, "string"),
@@ -20,7 +20,6 @@ const KEYS: [(&str, &str); 8] = [
     (preferences::GALLERY_COLUMNS, "integer"),
     (preferences::BRUSH_RADIUS, "float"),
     (preferences::SOUND_MUTED, "bool"),
-    (crate::updates::LAST_LAUNCHED_KEY, "string"),
 ];
 
 /// How many keys were taken; none where the file is absent, `plutil` refuses, or this line of ONI

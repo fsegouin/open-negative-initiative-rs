@@ -4632,8 +4632,6 @@ dependencies = [
  "qrcode",
  "reqwest",
  "rfd",
- "ring",
- "roxmltree",
  "rustls",
  "security-framework",
  "serde",
@@ -4649,7 +4647,6 @@ dependencies = [
  "winresource",
  "wry",
  "x25519-dalek",
- "zip",
 ]
 
 [[package]]

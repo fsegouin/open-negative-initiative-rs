@@ -136,6 +136,12 @@ pub fn post(message: &str, log: Option<String>) -> Result<(), String> {
 }
 
 impl Ctl {
+    /// The status bar's line while development pauses, in the language spoken.
+    pub(super) fn publish_pause(&self) {
+        let Some(w) = self.window() else { return };
+        w.global::<Help>().set_pause_line(if paused(today()) { tr("Development and new features are paused from Dec 15 to Jan 15.").into() } else { Default::default() });
+    }
+
     pub(super) fn wire_help(me: &Rc<Ctl>, window: &crate::MainWindow) {
         me.publish_news();
         let h = window.global::<Help>();
@@ -143,7 +149,7 @@ impl Ctl {
         h.set_contest_tag(CONTEST_TAG.into());
         h.set_made_with(MADE_WITH.into());
         h.set_kit_gift(KIT_GIFT);
-        h.set_pause_line(if paused(today()) { tr("Development and new features are paused from Dec 15 to Jan 15.").into() } else { Default::default() });
+        me.publish_pause();
         let news = window.global::<News>();
         let p = me.clone();
         news.on_read(move |id| p.news_read(&id));

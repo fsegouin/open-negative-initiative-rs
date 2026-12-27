@@ -2,7 +2,7 @@
 
 use crate::ScanFrame;
 use oni_coolscan::{Area, Choice, Dust, Error, Film, FilmFormat, Job, Metered};
-use oni_i18n::tr;
+use oni_i18n::{marked, tr};
 use oni_library::{names, paths};
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -16,10 +16,10 @@ pub(super) const FILMS: [Film; 2] = [Film::ColourNegative, Film::BlackAndWhite];
 /// The formats the sheet offers, after the one the holder reports.
 pub(super) const FORMATS: [(FilmFormat, &str); 9] = [
     (FilmFormat::F135, "35 mm"),
-    (FilmFormat::F135Half, "35 mm, half frame"),
+    (FilmFormat::F135Half, marked("35 mm, half frame")),
     (FilmFormat::IX240, "APS"),
     (FilmFormat::F16, "16 mm"),
-    (FilmFormat::F645, "6 × 4.5"),
+    (FilmFormat::F645, marked("6 × 4.5")),
     (FilmFormat::F66, "6 × 6"),
     (FilmFormat::F67, "6 × 7"),
     (FilmFormat::F68, "6 × 8"),
@@ -172,7 +172,6 @@ impl Looked {
         let (first, last) = (self.first as i32, self.last as i32);
         self.moved = by.clamp(-first, (columns as i32 - 1 - last).max(-first));
     }
-
 }
 
 impl Desk {

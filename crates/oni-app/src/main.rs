@@ -159,7 +159,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             move || {
                 let store = EditorStore::new(Archive::new(Vec::new(), oni_decode::decodes_via_mosaic));
                 // The folded bench pairs a phone, so it offers the link whatever the switch says.
-                // The year alone offers no phone, asks no site and looks for no update: it only reads.
+                // The year alone offers no phone and asks no site: it only reads.
                 let (alone, benched) = (oni_app::wrapped::alone(), bench::requested());
                 let phone = !alone && (oni_app::phone::offered() || benched == Some(bench::Mode::Folded));
                 // A bench copies to a board of its own: the person's clipboard is theirs.
@@ -187,7 +187,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                     // The shots of The Lens DB's places, shown to its makers, name no folder of this computer.
                     computer: if benched == Some(bench::Mode::Tldb) { oni_library::navigator::Computer::none() } else { oni_library::navigator::Computer::system() },
                     reduce_motion: oni_app::system::reduce_motion,
-                    updates: (!alone && benched.is_none()).then(oni_app::app::Updater::system),
                     reporter: Options::online_reporter(),
                     phone,
                     brought,

@@ -48,6 +48,7 @@ export component CardStatus inherits HorizontalLayout {
         hint: root.loading && root.migrating ? Upgraded.line
             : !root.gallery && !Preparing.shown && Preparing.landed-alone ? @tr("Select All ({}) to edit the whole roll", KeyWords.command + "A")
             : root.gallery && !Preparing.shown ? Help.pause-line : "";
+        hint-whole-only: root.gallery && !Preparing.shown;
         key: root.exporting || root.scanning ? @tr("Stop") : "";
         key-enabled: !(root.exporting ? Exporting.job-stopping : Scanning.stopping);
         key-clicked => { if (root.exporting) { Exporting.job-stop(); } else { Scanning.stopped(); } }

@@ -44,6 +44,9 @@ export component MenuEntry inherits Rectangle {
     opacity: root.enabled ? 1 : State.disabled;
     accessible-role: button;
     accessible-label: root.text;
+    // Told on the ticked line alone: a menu of commands holds no choice.
+    accessible-item-selectable: root.checked;
+    accessible-item-selected: root.checked;
     HorizontalLayout {
         padding-left: Space.s;
         padding-right: Space.s;

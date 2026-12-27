@@ -213,17 +213,18 @@ impl EditorStore {
     /// elsewhere is not reached. The open frame counts by its settings in memory.
     pub fn measured_with(&mut self, key: impl Into<RollKey>) -> BTreeSet<String> {
         let key = key.into();
-        let mut found = match self.measured.get(&key) {
-            Some(known) => known.clone(),
-            None => {
-                let scanned: BTreeSet<String> = self.archive.members(&key).into_iter().collect();
-                self.measured.insert(key.clone(), scanned.clone());
-                scanned
-            }
-        };
-        if let Some(open) = &self.open {
-            let folder = oni_library::paths::parent(&open.path);
-            found.retain(|p| oni_library::paths::parent(p) == folder);
+        match self.path().map(str::to_string) {
+            Some(open) => self.measured_beside(key, &open),
+            None => self.measured_everywhere(&key),
+        }
+    }
+
+    /// The frames on roll `key` in the folder of the photo at `path`, wherever the open frame lies.
+    pub(super) fn measured_beside(&mut self, key: RollKey, path: &str) -> BTreeSet<String> {
+        let mut found = self.measured_everywhere(&key);
+        let folder = oni_library::paths::parent(path);
+        found.retain(|p| oni_library::paths::parent(p) == folder);
+        if let Some(open) = self.open.as_ref().filter(|o| oni_library::paths::parent(&o.path) == folder) {
             if RollKey::of(&open.path, &self.settings).as_ref() == Some(&key) {
                 found.insert(open.path.clone());
             } else {
@@ -231,6 +232,15 @@ impl EditorStore {
             }
         }
         found
+    }
+
+    fn measured_everywhere(&mut self, key: &RollKey) -> BTreeSet<String> {
+        if let Some(known) = self.measured.get(key) {
+            return known.clone();
+        }
+        let scanned: BTreeSet<String> = self.archive.members(key).into_iter().collect();
+        self.measured.insert(key.clone(), scanned.clone());
+        scanned
     }
 
     /// The archive's photos in the open photo's folder but itself, read from no file.

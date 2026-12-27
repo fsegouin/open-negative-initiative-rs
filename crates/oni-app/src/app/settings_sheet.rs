@@ -93,7 +93,10 @@ impl Ctl {
         self.publish_framing();
         self.publish_dedust();
         self.publish_roll_tab();
+        self.publish_preset_words();
         self.publish_presets();
+        self.publish_pause();
+        self.publish_kit();
         self.publish_export();
         self.publish_mode();
         self.publish_organising();
@@ -103,6 +106,7 @@ impl Ctl {
         self.publish_place();
         self.publish_news();
         self.publish_zones();
+        self.publish_scan_formats();
     }
 
     pub(super) fn publish_settings(&self) {
@@ -123,7 +127,7 @@ impl Ctl {
         s.set_filtration_cmy(self.state.borrow().preferences.filtration_cmy());
         s.set_share_invite(self.state.borrow().preferences.export_invite());
         s.set_screen_gamut(self.state.borrow().screen_gamut);
-        s.set_version(oni_i18n::tr!("Version {version}", version = crate::updates::version()).into());
+        s.set_version(oni_i18n::tr!("Version {version}", version = crate::version::version()).into());
         let pairing = w.global::<crate::Pairing>();
         s.set_phones(pairing.get_phones());
         s.set_can_forget(pairing.get_can_forget());

@@ -2,7 +2,7 @@
 //! no pixel and no balance, and its one step is undone.
 
 use i_slint_backend_testing::AccessibleRole as Role;
-use oni_app::{Act, Canvas, Library, PanelState, PanelTab, Scratches};
+use oni_app::{Act, Canvas, Library, Navigator, PanelState, PanelTab, Scratches};
 use oni_settings::frame::RollReference;
 use oni_settings::sidecar::{self, WriteOptions};
 use oni_settings::{ConversionMode, Id, PipelineSettings, SourceEncoding};
@@ -10,6 +10,7 @@ use slint::{ComponentHandle, Model};
 use std::time::Duration;
 
 use crate::common;
+use crate::freshness::{row_titles, told};
 use crate::scratches::{HIGH, WIDE, film_above, row};
 
 /// The rows of bare film along the scan's foot.
@@ -126,4 +127,86 @@ pub(crate) fn a_black_and_white_roll_with_no_base_picks_its_clear_film_in_the_to
     assert!(t.get_film_picked() && saved().clear_film == Some(light));
     click(700.0, row(700.0));
     rig.until("the next photo's scratch found", Duration::from_secs(60), || t.get_found());
+    common::click(rig, w, common::the(w, Role::Button, "REPAIR").middle());
+    rig.until("its patches", Duration::from_secs(60), || t.get_rows().row_count() == 1 && t.get_rows().iter().all(|r| !r.pending && !r.failed));
+    rig.until("the disk at rest", Duration::from_secs(30), || !ctl.state.borrow().store().deferring());
+    read_by_another_encoding(&app, light);
+}
+
+/// The file read by another encoding, with the clear film `light` picked and a scratch repaired: the change shows at once
+/// and the film's light on it joins its step, a hand's edits meanwhile kept.
+fn read_by_another_encoding(app: &common::App, light: [f32; 3]) {
+    let common::App { rig, shell, .. } = app;
+    let (ctl, panel) = (shell.ctl.clone(), shell.window.global::<PanelState>());
+    let limit = Duration::from_secs(60);
+    let saved = || ctl.state.borrow().store().settings().clone();
+    let held = saved();
+    let elsewhere = |a: [f32; 3]| a.iter().zip(light).any(|(a, b)| (a / b - 1.0).abs() > 0.1);
+
+    panel.invoke_encoding_reset();
+    assert_eq!((saved().source_encoding, saved().clear_film), (None, None), "shown at once, its film not read yet");
+    rig.until("the film read again", limit, || saved().clear_film.is_some());
+    let again = saved();
+    // Twin: the light kept as it was would be the other decode's.
+    assert!(elsewhere(again.clear_film.unwrap()), "{:?} for {light:?}", again.clear_film);
+    assert_eq!((again.scratches[0].base, again.scratches[0].reading), (again.clear_film.unwrap(), Some(again.film_reading())));
+    assert_eq!(again.scratches[0].path, held.scratches[0].path);
+    ctl.act(Act::Undo);
+    assert_eq!(saved(), held, "one step takes back the reading, the film and the repair");
+    rig.until("the disk at rest", limit, || !ctl.state.borrow().store().deferring());
+
+    // An edit made while the film is read stays, and so does the change.
+    panel.invoke_encoding_reset();
+    shell.window.global::<oni_app::Store>().invoke_step(oni_app::fields::Field::Exposure.index(), 1);
+    let exposed = saved().print.exposure;
+    assert!(exposed != held.print.exposure && saved().clear_film.is_none());
+    rig.until("the film read behind the edit", limit, || saved().clear_film.is_some());
+    assert_eq!((saved().source_encoding, saved().print.exposure), (None, exposed));
+    assert!(saved().scratches[0].base == saved().clear_film.unwrap() && elsewhere(saved().scratches[0].base));
+    rig.until("the disk at rest", limit, || !ctl.state.borrow().store().deferring());
+
+    // Turned back before the film is read, the photo takes the light it held there.
+    let there = saved();
+    panel.invoke_encoding_picked(1);
+    assert_eq!((saved().source_encoding, saved().clear_film), (Some(SourceEncoding::Linear), None));
+    panel.invoke_encoding_reset();
+    assert_eq!(saved(), there);
+    rig.settle();
+    assert_eq!(saved(), there, "the read left behind lands nothing");
+}
+
+/// The folder renamed before the film's light is read: the light goes where the photo now lies.
+pub(crate) fn a_clear_film_read_behind_a_rename_reaches_the_photo_where_it_now_lies() {
+    let root = common::Root::new("scratch-film-renamed").canonical();
+    let folder = root.scans();
+    let light = [0.5, 0.4, 0.3];
+    // On no roll, whose writes under way would refuse the rename.
+    let rest = PipelineSettings::rest(ConversionMode::Monochrome, false);
+    let settings = PipelineSettings { source_encoding: Some(SourceEncoding::Linear), clear_film: Some(light), ..rest };
+    film_above(&folder.join("A.tif"), light, WIDE, CLEAR);
+    sidecar::write(&settings, &folder.join("A.tif"), WriteOptions::default()).unwrap();
+    let Some(app) = common::launch(root).show() else { return };
+    let common::App { rig, shell, .. } = &app;
+    let (ctl, panel, n) = (shell.ctl.clone(), shell.window.global::<PanelState>(), shell.window.global::<Navigator>());
+    app.edit_first();
+    rig.settle();
+    let at = || row_titles(shell).iter().position(|t| t == "Scans").unwrap_or_else(|| panic!("{:?}", row_titles(shell))) as i32;
+    assert!(n.invoke_row_menu(at()));
+    let item = n.get_menu_lines().iter().position(|l| l.text == "Rename…").expect("Rename… in the menu");
+    n.invoke_menu_chosen(item as i32);
+    rig.pump();
+    // Nothing is pumped from here to the rename, so the light lands once the move runs.
+    panel.invoke_encoding_reset();
+    assert_eq!(ctl.state.borrow().store().settings().clear_film, None);
+    n.invoke_rename_committed(at(), "Roll".into());
+    assert_eq!(told(shell), "", "the rename is not refused");
+    let limit = Duration::from_secs(60);
+    let photo = app.root.join("Roll/A.tif");
+    rig.until("the folder renamed", limit, || photo.exists());
+    let stored = || sidecar::read(&photo, false).unwrap().settings;
+    rig.until("the film read where the photo lies", limit, || stored().clear_film.is_some());
+    let read = stored();
+    // Twin: the light kept as it was would be the other decode's.
+    assert!(read.source_encoding.is_none() && read.clear_film.unwrap().iter().zip(light).any(|(a, b)| (a / b - 1.0).abs() > 0.1));
+    assert!(!folder.exists(), "nothing is written back under the name it left");
 }

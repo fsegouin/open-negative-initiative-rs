@@ -390,7 +390,6 @@ impl Ctl {
             Some(Pending::ResetToDefault(reach)) => self.reset_to_default(reach),
             Some(Pending::NewRoll(plan, named)) => self.lay_new_roll(*plan, named),
             Some(Pending::Quit(_)) => {}
-            Some(Pending::DownloadUpdate) => self.download_update(),
             Some(Pending::Locate(asked)) => self.locate_answered(asked),
             Some(Pending::Run(then)) => then(self),
             None => {}

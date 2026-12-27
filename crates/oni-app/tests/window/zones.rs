@@ -27,6 +27,11 @@ fn overlay(w: &oni_app::MainWindow) -> Option<common::Placed> {
     common::placed(w, AccessibleRole::Image, &w.global::<Zones>().get_summary()).first().copied()
 }
 
+/// The strip under the histogram, read by assistive tools as its line.
+fn strip_shown(w: &oni_app::MainWindow) -> Option<common::Placed> {
+    common::placed(w, AccessibleRole::Text, &w.global::<Zones>().get_summary()).first().copied()
+}
+
 /// Where the whole photo lies, in window points: the render's place moved to the image's.
 fn photo(w: &oni_app::MainWindow) -> [f32; 4] {
     let c = w.global::<Canvas>();
@@ -160,10 +165,15 @@ pub(crate) fn the_zones_switch_follow_the_photo_and_hide_under_its_tools() {
         ctl.act(tool);
         rig.quiet(&ctl);
         assert!(overlay(w).is_none(), "{tool:?} hides the zones");
+        assert!(strip_shown(w).is_none(), "{tool:?} hides their strip");
+        shots(&app, &format!("{tool:?}"));
         ctl.act(tool);
         rig.until("the zones back", Duration::from_secs(60), || z.get_laid());
         rig.settle();
         assert!(overlay(w).is_some(), "back after {tool:?}");
+        // Twin: the strip too, its shares the frame's.
+        let shares: f32 = z.get_slots().iter().map(|s| s.share).sum();
+        assert!(strip_shown(w).is_some() && (shares - 1.0).abs() < 1e-3, "the strip back after {tool:?}: {shares}");
     }
 
     // A slider moves the zones; Undo gives the earlier ones back.

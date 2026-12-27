@@ -81,6 +81,8 @@ export component Tabs inherits Rectangle {
                 changed width => { if (self.holds) { root.hold(self.x, self.width, self.words, false); } }
                 accessible-role: tab;
                 accessible-label: name;
+                accessible-item-selectable: true;
+                accessible-item-selected: i == root.selected;
                 accessible-description: root.helps[i];
                 opacity: root.disabled[i] ? State.disabled
                     : i == root.selected || touch.has-hover || i == root.hover-tab ? 1 : TabsStyle.idle;

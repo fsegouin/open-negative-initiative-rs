@@ -1,5 +1,5 @@
-//! Every way out decides as the window's close does: an update's quit waits, the window live, for the roll's writes an
-//! edit left and the info typed in the sidebar, then ends with every frame written, as closing the window does.
+//! The window's close waits, the window live, for the roll's writes an edit left and the info typed in the sidebar, then
+//! ends with every frame written.
 
 use oni_app::fields::Field;
 use oni_app::{Act, InfoKind, Library, Store};
@@ -11,20 +11,10 @@ use std::time::{Duration, Instant};
 
 use crate::common;
 
-pub(crate) fn an_update_quits_once_the_rolls_writes_and_the_info_typed_are_written() {
-    quits("quit-update", true);
-}
-
-/// Twin: the window's close, the way out an update's quit takes.
-pub(crate) fn a_close_quits_once_the_rolls_writes_and_the_info_typed_are_written() {
-    quits("quit-close", false);
-}
-
 /// The roll's gain stepped while the disk's turn is held, so its writes on the other frames wait, and a camera body
-/// typed and never committed; then the quit, by an update or by the window's close, and the pulse once the writes have
-/// handed their landing back.
-fn quits(name: &str, update: bool) {
-    let root = common::Root::new(name);
+/// typed and never committed; then the window's close, and the pulse once the writes have handed their landing back.
+pub(crate) fn a_close_quits_once_the_rolls_writes_and_the_info_typed_are_written() {
+    let root = common::Root::new("quit-close");
     let folder = root.scans();
     let frames: Vec<PathBuf> = ["A", "B", "C"].iter().map(|n| folder.join(format!("{n}.tif"))).collect();
     for path in &frames {
@@ -55,11 +45,7 @@ fn quits(name: &str, update: bool) {
     rig.settle();
     assert_eq!(lib.get_info_kind(), InfoKind::Roll, "the column holds the roll's info");
     lib.set_camera_body("Leica M6".into());
-    if update {
-        ctl.quit_for_update();
-    } else {
-        rig.window.dispatch_event(WindowEvent::CloseRequested);
-    }
+    rig.window.dispatch_event(WindowEvent::CloseRequested);
     assert!(w.window().is_visible(), "the quit waits for the roll's writes, the window live");
     drop(turn);
     // The roll's writes run and hand their landing back, the loop not running: the pulse alone still waits for it.

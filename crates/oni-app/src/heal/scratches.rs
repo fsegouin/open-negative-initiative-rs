@@ -18,9 +18,8 @@ pub struct Part {
     pub pixels: Vec<[f32; 4]>,
 }
 
-/// The pixels of the scan, left, top, width and height, a repair of `scratch` reads on a scan of `size`: each part's
-/// patch and the film beside the path. None for a path of fewer than two points, or one a damaged sidecar lays off the
-/// scan or measures against a base no light gives.
+/// The scan's pixels (left, top, width, height) a repair of `scratch` reads: each part's patch and the film beside it.
+/// None for a path under two points, or one a damaged sidecar lays off the scan or on a base no light gives.
 pub fn window(scratch: &Scratch, size: (f64, f64)) -> Option<[u32; 4]> {
     let on = |p: &oni_settings::cg::Point| (0.0..=1.0).contains(&p.x) && (0.0..=1.0).contains(&p.y);
     if !scratch.path.iter().all(on) || !scratch.base.iter().all(|b| b.is_finite() && *b > 0.0) {

@@ -186,6 +186,7 @@ impl Ctl {
             s.order.iter_mut().for_each(carry);
             // What waits for the disk, and each measure under way, acts where its frames now lie.
             s.org.after_disk.follow(moves);
+            s.scratching.follow(&moved);
             // `selection` and `ring` follow too, so a photo moved is never opened where it was.
             let picks = &mut s.picks;
             picks.selection = picks.selection.drain().map(|p| moved(&p).unwrap_or(p)).collect();

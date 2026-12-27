@@ -1,8 +1,5 @@
-//! Ilford Multigrade FB Classic's seven grades as `scripts/silver-papers.py` bakes them: each its sheet's curve, traced
-//! within its printed ISO range, rising, one on the three channels; grade 2 laid on its useful range, every grade on grade
-//! 2's span and lift at its own exposure, a scene grey printed where ONI Default prints it, so the grades part in order
-//! where each grade's own useful range would cancel them; a black and white photo printed on one shows no cast. Each
-//! verdict has a twin.
+//! Ilford's grades as `scripts/silver-papers.py` bakes them: each its sheet's curve, neutral, on grade 2's span and lift,
+//! a scene grey printed as on ONI Default, no cast on a black and white photo. Each verdict has a twin.
 
 use oni_pipeline::{conversion, paper};
 use oni_render::{Paper, cpu};

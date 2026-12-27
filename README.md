@@ -94,7 +94,7 @@ cargo run -p oni-app --bin oni
 | `scripts/live` | The app with its interface reloaded on each save of a `.slint` file |
 | `cargo run --profile app -p oni-app --bin oni` | Release's numbers, built incrementally: an edit relinks in seconds, the first build of the interface takes about 12 minutes |
 | `scripts/ds-lab` | The 2.5D lab, reloaded on each save |
-| `scripts/release-build <version>` | The shipped binary, stamped with its version and build number |
+| `scripts/release-build <version>` | The shipped binary, stamped with its version |
 
 `ONI_BACKGROUND=1` launches the app without taking the focus. `ONI_LANGUAGE` sets its language.
 
@@ -159,15 +159,15 @@ releases, up to [v1.3.1](https://github.com/5e1y/open-negative-initiative-releas
 
 ## Releases and keys
 
-Publishing is the owner's step, and the builds, notes and update feeds live in the
+Publishing is the owner's step, and the project's builds and notes live in its
 [releases repository](https://github.com/5e1y/open-negative-initiative-releases). The version number is
-in `crates/oni-app/Cargo.toml`; the build number the feeds compare is 10000 plus the commit count.
+in `crates/oni-app/Cargo.toml`.
 
-Two `PUBLIC_KEY` constants sit in the source, and both are public halves: the one in
-`oni-app/src/updates.rs` verifies an update's EdDSA signature, the one in `oni-app/src/report.rs` encrypts
-the log a report attaches. Their private halves are kept outside this repository, and
-`scripts/windows-appcast` reads the signing key from the keychain. A build of your own keeps its updates
-and reports on the project's feeds and website until you change those constants and addresses.
+This version looks for no update and reports nothing on its own: the project's own app would come without its
+features. It is updated by building it again.
+
+A report sent from FEEDBACKS goes to the project's website. The `PUBLIC_KEY` in `oni-app/src/report.rs`, a public
+half, encrypts the log it attaches; the private half is kept outside this repository.
 
 ## Licence
 
@@ -176,7 +176,8 @@ GPL-3.0-or-later, see [`LICENSE`](LICENSE). Under their own licences, each kept 
 femtovg renderer (GPL-3.0-only or Slint's own licences, `vendor/i-slint-renderer-femtovg`), wgpu-hal (MIT or
 Apache-2.0, `vendor/wgpu-hal`), notify (CC0-1.0, `vendor/notify`), and the Inter and Enriqueta fonts (OFL,
 `crates/oni-ui/fonts`). The Coolscan driver, nkscan (MIT or Apache-2.0), carries Nikon's colour profiles, which its
-licence does not cover: ONI never asks for one, and no build may hold them.
+licence does not cover: ONI never asks for one, and no build may hold them; its frame detection carries a small
+lookup table taken from Nikon Scan, which nkscan offers under its own licence.
 
 The virtual films and the papers are written from each film's and paper's data sheet as its maker publishes it (one
 file a stock or a paper in `crates/oni-settings/stocks`, `SOURCES.txt` there), developed and printed after the model of

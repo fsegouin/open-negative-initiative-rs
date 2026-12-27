@@ -222,3 +222,23 @@ fn a_scan_never_replaces_one_that_takes_its_name_as_it_lands() {
     assert_ne!(staging(&dir), staging(&dir));
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn a_scan_saved_clears_what_one_cut_short_left_and_nothing_another_still_writes() {
+    let dir = folder("leftovers");
+    let plane = plane(0);
+    let frame = Frame { planes: [&plane, &plane, &plane], width: W, height: H, stride: STRIDE, dpi: 2900 };
+    let half = |file: &mut File| file.write_all(b"half a scan");
+    // A save cut short: its temporary on the disk, its lock gone with its writer.
+    let cut = atomic::staged_through(&staging(&dir), half).unwrap();
+    let left = dir.join(".oni-0123456789abcdef-0.tmp");
+    std::fs::copy(&*cut, &left).unwrap();
+    // Another's save goes on, its lock held.
+    let writing = cut.to_path_buf();
+    add(&dir, "Roll", 1, &frame, &kept()).unwrap();
+    assert!(!left.exists(), "the scan cut short is gone");
+    assert!(writing.exists(), "twin: the one being written stays");
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2, "it and the scan saved");
+    drop(cut);
+    std::fs::remove_dir_all(&dir).unwrap();
+}

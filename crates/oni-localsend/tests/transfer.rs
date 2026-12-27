@@ -112,6 +112,20 @@ async fn a_lying_checksum_is_refused_and_leaves_nothing() {
     assert_eq!(names(dst.path()), ["truth.dng"]);
 }
 
+#[tokio::test]
+async fn a_receiver_started_clears_what_a_transfer_cut_short_left_and_nothing_else() {
+    let dst = tempfile::tempdir().unwrap();
+    let left = write(dst.path(), ".oni-dead.part", b"half a photo");
+    let held = write(dst.path(), ".oni-held.part", b"another window's transfer");
+    let lock = std::fs::File::open(&held).unwrap();
+    lock.lock().unwrap();
+    let named = write(dst.path(), "roll.part", b"a file of the person's");
+    let (_receiver, _events) = start(dst.path(), |_| {}).await;
+    assert!(!left.exists());
+    // Twins: the part another transfer holds and a file that is no part of ours stay.
+    assert!(held.exists() && named.exists());
+}
+
 /// A body that ends cleanly but short or long, with no checksum to catch it, is refused all the same.
 #[tokio::test]
 async fn a_body_of_the_wrong_size_is_refused_and_leaves_nothing() {

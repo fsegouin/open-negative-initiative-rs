@@ -42,7 +42,7 @@ export component Panel inherits Surface {
                         // The trace's size, set by the plot itself so it is known before any histogram lands.
                         resized(p, w, h) => { Plots.output-width = w; Plots.output-height = h; }
                     }
-                    if Zones.on: ZonesReadout { }
+                    if Zones.on && !Zones.under-tool: ZonesReadout { }
                 }
                 // Under Details the output histogram cannot move, so the readout holds the loupe.
                 if PanelState.tab == PanelTab.details: LoupeBand {

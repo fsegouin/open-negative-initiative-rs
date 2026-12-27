@@ -31,7 +31,7 @@ fn the_lines_run_either_side_of_a_scratch_whichever_way_it_runs() {
 
 #[test]
 fn a_photo_says_why_its_scratches_cannot_be_repaired() {
-    let roll = |base| RollReference { id: Id::new(), stops: [0.0; 3], black: [0.2; 3], white: [0.6; 3], base, median: None, awaiting_base: false, camera_channels: false };
+    let roll = |base| RollReference { id: Id::new(), stops: [0.0; 3], black: [0.2; 3], white: [0.6; 3], base, median: None, awaiting_base: false, camera_channels: true };
     let negative = PipelineSettings { roll_reference: Some(roll(Some([0.2; 3]))), ..PipelineSettings::rest(ConversionMode::Negative, true) };
     assert_eq!(refusal(&negative), None);
     let skipped = PipelineSettings { roll_reference: Some(roll(None)), ..negative.clone() };
@@ -56,7 +56,7 @@ fn a_tool_started_again_never_takes_an_earlier_search_for_its_own() {
 
 #[test]
 fn a_scratch_is_kept_on_the_base_as_it_stands_at_its_repair() {
-    let roll = |base| RollReference { id: Id::new(), stops: [0.0; 3], black: [0.2; 3], white: [0.6; 3], base, median: None, awaiting_base: false, camera_channels: false };
+    let roll = |base| RollReference { id: Id::new(), stops: [0.0; 3], black: [0.2; 3], white: [0.6; 3], base, median: None, awaiting_base: false, camera_channels: true };
     let on = |base| PipelineSettings { roll_reference: Some(roll(base)), ..PipelineSettings::rest(ConversionMode::Negative, true) };
     let light = |s: &PipelineSettings| scratch::base::light(s).expect("a base");
     let (before, now) = (on(Some([0.2; 3])), on(Some([0.3; 3])));

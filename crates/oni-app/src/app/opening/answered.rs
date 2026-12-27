@@ -183,14 +183,6 @@ impl Ctl {
         false
     }
 
-    /// An update laid in place quits as a close does, the writes and gestures left waited for, a silent disk or a refused
-    /// write asking first; the update installs once the process ends.
-    pub fn quit_for_update(self: &Rc<Self>) {
-        if self.close_requested() == slint::CloseRequestResponse::HideWindow {
-            self.ends();
-        }
-    }
-
     /// The app ends once its close decided: the system told where it asked the quit, else the window goes.
     pub(in crate::app) fn ends(&self) {
         if !tell_system(true)

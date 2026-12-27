@@ -320,10 +320,12 @@ impl Ctl {
                 return false;
             }
             let b = backing(&p);
-            let wheel = viewport::take_wheel().unwrap_or(viewport::Wheel { dx: f64::from(dx), dy: f64::from(dy), precise: true });
+            let wheel = viewport::wheel_or(dx, dy);
             let at = (f64::from(x) * b, f64::from(y) * b);
             if viewport::zooms(wheel.precise, command) {
-                let factor = viewport::zoom_factor(wheel.dy, wheel.precise);
+                // With Shift held beside ⌘, a wheel comes across on macOS.
+                let by = if command && !wheel.precise { wheel.along() } else { wheel.dy };
+                let factor = viewport::zoom_factor(by, wheel.precise);
                 p.by_hand(|v, full, size| v.zoom_by(factor, at, full, size));
             } else {
                 p.by_hand(|v, full, size| v.pan(viewport::pan_step(wheel.dx, wheel.dy, b), full, size));

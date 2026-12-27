@@ -83,6 +83,24 @@ pub(crate) fn high_efficiency_nefs_are_offered_converted_and_their_dngs_taken_up
     std::fs::remove_file(folder.join("DSC_0003.dng")).unwrap();
     ctl.act(oni_app::Act::Refresh);
     rig.until("the NEF listed again", Duration::from_secs(60), || listed().contains(&"DSC_0003.NEF".to_string()));
+    // A conversion closed while the converter runs says nothing once it ends without a DNG.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let (slow, go, ended) = (root.join("slow.sh"), root.join("go"), root.join("ended"));
+        std::fs::write(&slow, format!("#!/bin/sh\nwhile [ ! -e '{}' ]; do sleep 0.1; done\n: > '{}'\n", go.display(), ended.display())).unwrap();
+        std::fs::set_permissions(&slow, std::fs::Permissions::from_mode(0o755)).unwrap();
+        unsafe { std::env::set_var("ONI_DNG_CONVERTER", &slow) };
+        sheet.invoke_offered();
+        rig.until("the slow conversion", Duration::from_secs(60), || sheet.get_shown() && sheet.get_stage() == DngStage::Converting);
+        sheet.invoke_cancelled();
+        std::fs::write(&go, b"").unwrap();
+        rig.until("the converter ended", Duration::from_secs(30), || ended.exists());
+        rig.settle();
+        assert!(!sheet.get_shown(), "a closed conversion opens no failure");
+        unsafe { std::env::set_var("ONI_DNG_CONVERTER", stand_in(root)) };
+    }
+
     sheet.invoke_offered();
     rig.until("the key's choice", Duration::from_secs(60), || sheet.get_shown() && sheet.get_stage() == DngStage::Choice);
     sheet.invoke_kept(true);

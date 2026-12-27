@@ -3,9 +3,11 @@
 
 use crate::app::prepare::measure::measuring_start;
 use crate::app::prepare::{PICKER, base_radius};
+use crate::app::scratching::film::film_start;
 use crate::app::{Ctl, State, with_shell};
 use crate::{App, Canvas, PanelState, PanelTab};
 use oni_i18n::tr;
+use oni_measure::scratch::base as film;
 use oni_settings::cg::Point;
 use oni_settings::frame::RollReference;
 use oni_settings::{ConversionMode, PipelineSettings};
@@ -189,14 +191,12 @@ impl Ctl {
             }
             let unit = placing.on_scan(Point::new(framed.0, framed.1));
             let window = settings.geometry.measure_window.unwrap_or(settings.geometry.crop);
-            // A black and white frame is read as one grey: its clear film is read as a colour negative's, each channel its own.
-            let film = if clear_film { ConversionMode::Negative } else { settings.mode };
-            let mut start = measuring_start(settings, film, window, None, settings.capture_stops, s.roll_stock().as_deref());
-            start.rgb_passes = settings.rgb_passes.clone();
-            if clear_film {
-                // The light this photo's own decode holds, which its scratches are repaired on.
-                (start.primaries_converted, start.camera_channels) = (settings.primaries_converted, settings.camera_channels);
-            }
+            let start = if clear_film {
+                film_start(settings, s.roll_stock().as_deref())
+            } else {
+                let start = measuring_start(settings, settings.mode, window, None, settings.capture_stops, s.roll_stock().as_deref());
+                PipelineSettings { rgb_passes: settings.rgb_passes.clone(), ..start }
+            };
             (path, start, unit, base_radius(&s))
         };
         {
@@ -277,7 +277,10 @@ impl Ctl {
     fn base_laid(self: &Rc<Self>, reference: &RollReference, members: &[String], open: &str, outcome: Option<oni_core::balance::Outcome>, label: &str) {
         let default = self.automatic_modes().balance;
         let (opened, outcome) = (open.to_string(), outcome.clone());
-        let followed = move |p: &str, s: PipelineSettings| if p == opened { oni_core::balance::opened(&s, outcome.as_ref(), default).unwrap_or(s) } else { s };
+        let followed = move |p: &str, s: PipelineSettings| {
+            let s = film::measured(s);
+            if p == opened { oni_core::balance::opened(&s, outcome.as_ref(), default).unwrap_or(s) } else { s }
+        };
         self.gesture_as(label, members, |store| store.lay_base(reference, label, followed));
         if let Some(f) = self.state.borrow_mut().frame.as_mut() {
             f.base_fold = reference.base.is_none().then_some(true);

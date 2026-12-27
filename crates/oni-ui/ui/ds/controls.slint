@@ -108,6 +108,7 @@ export component Toggle inherits HorizontalLayout {
             width: SliderStyle.knob-width + ToggleStyle.travel;
             opacity: root.enabled ? 1 : State.disabled;
             accessible-role: checkbox;
+            accessible-checkable: true;
             accessible-checked: root.on;
             accessible-label: root.label;
             // A hollow cut to the canvas as the tab bar's, never a slider's grey rail, lit up to the knob.

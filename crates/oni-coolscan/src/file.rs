@@ -126,9 +126,8 @@ pub fn first_shot(folder: &Path) -> Option<Shot> {
     scans(folder, &|_, m| in_cloud(m)).0.iter().find_map(|p| shot(p))
 }
 
-/// The exposure `job`'s roll was begun at, on this scanner and the same film exposed alike, which `job` then takes: one
-/// with its infrared where `job` reads it, else its colours alone. `Error::Away` when only a scan in the cloud may hold
-/// it: metered anew, the roll would take two exposures.
+/// The exposure `job`'s roll was begun at on this scanner and film exposed alike, with infrared where `job` reads it,
+/// else colours alone. `Error::Away` when only a cloud scan may hold it: metered anew, the roll would take two exposures.
 pub fn earlier(job: &Job, scanner: &str) -> Result<Option<Exposure>, Error> {
     earlier_among(job, scanner, &|_, m| in_cloud(m))
 }
@@ -173,18 +172,18 @@ pub fn free(folder: &Path, name: &str, from: usize) -> (PathBuf, usize) {
     }
 }
 
-/// A hidden name in `folder` no other save takes, in this ONI or another.
+/// A name in `folder` no other save takes, in this ONI or another, which its temporary is named from.
 fn staging(folder: &Path) -> PathBuf {
     static COUNT: AtomicU64 = AtomicU64::new(0);
     let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos());
     folder.join(format!(".oni-scan-{}-{now}-{}.tmp", std::process::id(), COUNT.fetch_add(1, Ordering::Relaxed)))
 }
 
-/// `frame` saved as `<name> <n>.tif`, the first free from `from` up, with its path and number: written once, then
-/// named without ever replacing a file, another ONI scanning into the same folder included.
+/// `frame` saved as `<name> <n>.tif`, the first free from `from` up, with its path and number, no file ever replaced. A
+/// scan cut short is cleared first; this one's lock keeps it from every other's sweep until it is named.
 pub fn add(folder: &Path, name: &str, from: usize, frame: &Frame, shot: &Shot) -> io::Result<(PathBuf, usize)> {
-    let staged = staging(folder);
-    write(&staged, frame, shot)?;
+    atomic::reclaimed(folder);
+    let staged = atomic::staged_through(&staging(folder), |file| written(file, frame, shot))?;
     landed(&staged, folder, name, from, &rename_new).inspect_err(|_| {
         let _ = std::fs::remove_file(&staged);
     })
@@ -205,62 +204,64 @@ fn landed(staged: &Path, folder: &Path, name: &str, from: usize, rename: &dyn Fn
 
 /// `frame` written whole, then named: the folder's watch never meets half a scan.
 pub fn write(path: &Path, frame: &Frame, shot: &Shot) -> io::Result<()> {
+    atomic::write_with(path, |file| written(file, frame, shot))
+}
+
+fn written(file: &mut File, frame: &Frame, shot: &Shot) -> io::Result<()> {
     let words = shot.words();
     let samples_at = SHOT_AT + words.len() as u32;
     let too_large = || io::Error::new(io::ErrorKind::InvalidInput, "the frame passes a TIFF's 4 GB");
     let bytes = frame.width.checked_mul(frame.height).and_then(|n| n.checked_mul(6)).and_then(|n| u32::try_from(n).ok());
     let bytes = bytes.filter(|n| n.checked_add(samples_at).is_some()).ok_or_else(too_large)?;
     let (width, height) = (frame.width as u32, frame.height as u32);
-    atomic::write_with(path, |file| {
-        let mut out = BufWriter::new(file);
-        out.write_all(b"II")?;
-        out.write_all(&42u16.to_le_bytes())?;
-        out.write_all(&DIRECTORY_AT.to_le_bytes())?;
-        let entries: [(u16, u16, u32, u32); ENTRIES as usize] = [
-            (254, LONG, 1, 0),
-            (256, LONG, 1, width),
-            (257, LONG, 1, height),
-            (258, SHORT, 3, BITS_AT),
-            (259, SHORT, 1, 1),
-            (262, SHORT, 1, 34892),
-            (273, LONG, 1, samples_at),
-            (277, SHORT, 1, 3),
-            (278, LONG, 1, height),
-            (279, LONG, 1, bytes),
-            (282, RATIONAL, 1, RESOLUTION_AT),
-            (283, RATIONAL, 1, RESOLUTION_AT),
-            (284, SHORT, 1, 1),
-            (296, SHORT, 1, 2),
-            (SHOT, ASCII, words.len() as u32, SHOT_AT),
-        ];
-        out.write_all(&(ENTRIES as u16).to_le_bytes())?;
-        for (tag, kind, count, value) in entries {
-            out.write_all(&tag.to_le_bytes())?;
-            out.write_all(&kind.to_le_bytes())?;
-            out.write_all(&count.to_le_bytes())?;
-            // Little-endian, so a lone SHORT lies in the value's first two bytes.
-            out.write_all(&value.to_le_bytes())?;
-        }
-        out.write_all(&0u32.to_le_bytes())?;
-        for _ in 0..3 {
-            out.write_all(&16u16.to_le_bytes())?;
-        }
-        out.write_all(&frame.dpi.to_le_bytes())?;
-        out.write_all(&1u32.to_le_bytes())?;
-        out.write_all(&words)?;
-        let mut row = Vec::with_capacity(frame.width * 6);
-        for y in 0..frame.height {
-            row.clear();
-            let at = y * frame.stride;
-            for x in at..at + frame.width {
-                for plane in &frame.planes {
-                    row.extend_from_slice(&plane[x].to_le_bytes());
-                }
+    let mut out = BufWriter::new(file);
+    out.write_all(b"II")?;
+    out.write_all(&42u16.to_le_bytes())?;
+    out.write_all(&DIRECTORY_AT.to_le_bytes())?;
+    let entries: [(u16, u16, u32, u32); ENTRIES as usize] = [
+        (254, LONG, 1, 0),
+        (256, LONG, 1, width),
+        (257, LONG, 1, height),
+        (258, SHORT, 3, BITS_AT),
+        (259, SHORT, 1, 1),
+        (262, SHORT, 1, 34892),
+        (273, LONG, 1, samples_at),
+        (277, SHORT, 1, 3),
+        (278, LONG, 1, height),
+        (279, LONG, 1, bytes),
+        (282, RATIONAL, 1, RESOLUTION_AT),
+        (283, RATIONAL, 1, RESOLUTION_AT),
+        (284, SHORT, 1, 1),
+        (296, SHORT, 1, 2),
+        (SHOT, ASCII, words.len() as u32, SHOT_AT),
+    ];
+    out.write_all(&(ENTRIES as u16).to_le_bytes())?;
+    for (tag, kind, count, value) in entries {
+        out.write_all(&tag.to_le_bytes())?;
+        out.write_all(&kind.to_le_bytes())?;
+        out.write_all(&count.to_le_bytes())?;
+        // Little-endian, so a lone SHORT lies in the value's first two bytes.
+        out.write_all(&value.to_le_bytes())?;
+    }
+    out.write_all(&0u32.to_le_bytes())?;
+    for _ in 0..3 {
+        out.write_all(&16u16.to_le_bytes())?;
+    }
+    out.write_all(&frame.dpi.to_le_bytes())?;
+    out.write_all(&1u32.to_le_bytes())?;
+    out.write_all(&words)?;
+    let mut row = Vec::with_capacity(frame.width * 6);
+    for y in 0..frame.height {
+        row.clear();
+        let at = y * frame.stride;
+        for x in at..at + frame.width {
+            for plane in &frame.planes {
+                row.extend_from_slice(&plane[x].to_le_bytes());
             }
-            out.write_all(&row)?;
         }
-        out.flush()
-    })
+        out.write_all(&row)?;
+    }
+    out.flush()
 }
 
 #[cfg(test)]

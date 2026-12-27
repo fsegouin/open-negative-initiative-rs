@@ -94,6 +94,12 @@ export component ZoneOverlay inherits Rectangle {
     }
 }
 
+// The readout's band under the histogram, on its glass.
+export component ZoneBand inherits Rectangle {
+    height: ZoneStyle.readout;
+    background: Colour.readout;
+}
+
 // Zones 0 to X side by side, each its share of the frame as a column and a figure over its own grey; a zone the print
 // cannot reach is hatched. Read as one line by assistive tools.
 export component ZoneStrip inherits Rectangle {

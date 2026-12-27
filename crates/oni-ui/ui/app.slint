@@ -198,9 +198,6 @@ export component MainWindow inherits AppWindow {
         }
         Menu {
             title: @tr("Help");
-            // Slint builds the macOS application menu itself, so the item Swift lays after About is here.
-            MenuItem { title: @tr("Check for Updates…"); activated => { App.menu(Act.check-updates); } }
-            MenuSeparator { }
             MenuItem { title: @tr("ONI Manual"); shortcut: Platform.os == OperatingSystemType.macos ? @keys(Control + Shift? + "?") : @keys(F1); activated => { App.menu(Act.manual); } }
             MenuItem { title: @tr("Show Diagnostic Log"); activated => { App.menu(Act.console); } }
             MenuItem { title: @tr("What's New in ONI {}", Help.release); activated => { App.menu(Act.welcome); } }
@@ -336,13 +333,7 @@ export component MainWindow inherits AppWindow {
         }
     }
 
-    // Every sheet over the window, the question asked last drawn over the others.
-    Sheets { x: 0; y: 0; width: root.width; height: root.height; }
-
-    // Where the content starts in the window: under Slint's own menu bar where the system has none.
-    origin := Rectangle { x: 0; y: 0; width: 0; height: 0; }
-    // The notice and the tooltips, laid from the absolute positions of what they speak of, lie in the
-    // window's own space, so they land where those point whatever stands above the content.
+    // Over the content in the window's own space, and under every sheet.
     Rectangle {
         x: -origin.absolute-position.x;
         y: -origin.absolute-position.y;
@@ -359,6 +350,20 @@ export component MainWindow inherits AppWindow {
             square-left: root.beside-photo && App.library-hidden;
             square-right: root.beside-photo && App.panel-hidden;
         }
+    }
+
+    // Every sheet over the window, the question asked last drawn over the others.
+    Sheets { x: 0; y: 0; width: root.width; height: root.height; }
+
+    // Where the content starts in the window: under Slint's own menu bar where the system has none.
+    origin := Rectangle { x: 0; y: 0; width: 0; height: 0; }
+    // The notice and the tooltips, laid from the absolute positions of what they speak of, lie in the
+    // window's own space, so they land where those point whatever stands above the content.
+    Rectangle {
+        x: -origin.absolute-position.x;
+        y: -origin.absolute-position.y;
+        width: root.width;
+        height: root.height;
         // A photo travelling: between its tile and the canvas, or the one left as the editor walks.
         Travels {
             x: 0; y: 0; width: parent.width; height: parent.height; walk: root.beside-photo;

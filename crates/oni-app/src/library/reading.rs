@@ -80,7 +80,7 @@ pub fn read_rows(folder: &str, index: &LibraryIndex, place: &Place, alive: &dyn 
         // A file still being written keeps its row as it was until it rests.
         let Some(now) = stamped(&survey, &row.path).filter(|_| !survey.settling.contains(&row.path)) else { continue };
         // A row read off an earlier format is read again until its file is brought, which keeps its date.
-        let older = row.sidecar_format.is_some_and(|f| f < oni_settings::document::VERSION);
+        let older = row.sidecar_format.is_some_and(oni_settings::migrate::origin::older);
         match stamps.get(&row.path) {
             // A row written before its stamp was kept takes the disk's word once.
             None => {

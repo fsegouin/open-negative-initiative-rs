@@ -101,12 +101,10 @@ mod rolls;
 pub(crate) mod stock_files;
 mod stock_picker;
 pub(crate) use stock_picker::offers_paper;
-mod updates;
 mod year;
 mod scroll;
 mod tree_rename;
 pub use help::Reporter;
-pub use updates::{Fetch, Reveal, Updater};
 
 mod options;
 mod dng;
@@ -149,7 +147,6 @@ enum Pending {
     ResetToDefault(oni_library::roll_membership::ResetReach),
     NewRoll(Box<oni_library::roll_folder::Plan>, bool),
     Quit(actions::Quit),
-    DownloadUpdate,
     Locate(navigator::Asked),
     Run(Box<dyn FnOnce(&Rc<Ctl>)>),
 }
@@ -327,7 +324,6 @@ pub struct State {
     help: help::Surfaces,
     nav: navigator::Nav,
     pub(crate) prepare: prepare::Roll,
-    pub(crate) updates: updates::Updates,
     year: year::Year,
 }
 

@@ -162,6 +162,13 @@ pub struct Wheel {
     pub precise: bool,
 }
 
+impl Wheel {
+    /// The travel along its longer axis: macOS lays a wheel across while Shift is held.
+    pub fn along(&self) -> f64 {
+        if self.dx.abs() > self.dy.abs() { self.dx } else { self.dy }
+    }
+}
+
 /// Slint's points for one line of a wheel, as its winit backend scales a `LineDelta`.
 pub const POINTS_PER_LINE: f64 = 60.0;
 
@@ -187,6 +194,11 @@ pub fn note_wheel(wheel: Wheel) {
 
 pub fn take_wheel() -> Option<Wheel> {
     WHEEL.with(|w| w.take())
+}
+
+/// The event the platform noted, else Slint's own points as a touch surface's.
+pub fn wheel_or(dx: f32, dy: f32) -> Wheel {
+    take_wheel().unwrap_or(Wheel { dx: f64::from(dx), dy: f64::from(dy), precise: true })
 }
 
 /// `AppBar.zoomLabel`, whose preview tag the canvas adds while the picture is its preview enlarged.

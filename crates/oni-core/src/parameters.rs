@@ -245,7 +245,7 @@ pub fn apply(chosen: &BTreeSet<String>, source: &PipelineSettings, destination: 
             (slider.carry)(source, &mut out);
         }
     }
-    out
+    out.keeping_film(destination)
 }
 
 /// A version the photo kept laid on it as it stands: every row it kept, its framing and its virtual film, the photo's own
@@ -305,8 +305,9 @@ pub fn imported(settings: &PipelineSettings) -> PipelineSettings {
     block.capture_stops = settings.capture_stops;
     block.rgb_passes = settings.rgb_passes.clone();
     block.pass_of = settings.pass_of.clone();
-    // What the film lets through bare is no look.
+    // What the film lets through bare is no look, but light in the decode it was picked on.
     block.clear_film = settings.clear_film;
+    block = block.keeping_film(settings);
     // The measured dyes name the stock; the dose is a look and returns to rest.
     block.dye_set = settings.dye_set;
     // A slide measured on its gains alone stands on them, as a negative stands on its roll.

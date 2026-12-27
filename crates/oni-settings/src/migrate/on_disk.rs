@@ -86,7 +86,7 @@ pub struct Folder {
     /// Each original whose sidecar was brought, so what caches its sidecar reads it again.
     pub migrated: Vec<PathBuf>,
     pub missing: usize,
-    /// Written by a newer version: never rewritten, nothing to say.
+    /// Written by a newer version or the other build: never rewritten, nothing to say.
     pub newer: usize,
     /// Written for another file of that name: set aside at the photo's first write, nothing to say.
     pub foreign: usize,
@@ -140,10 +140,10 @@ pub fn folder(folder: &Path, wanted: &dyn Fn(&Path) -> bool, alive: &dyn Fn() ->
             }
             Err(e) => return Err(e),
         };
-        match document::sniffed(&bytes) {
-            Some(s) if s.named && s.version == document::VERSION => out.current += 1,
-            Some(s) if s.version > document::VERSION => out.newer += 1,
-            Some(_) if marked(&bytes) => match file(&original, None) {
+        match standing(&bytes) {
+            Standing::Current => out.current += 1,
+            Standing::Newer(_) => out.newer += 1,
+            Standing::Older(_) if marked(&bytes) => match file(&original, None) {
                 Ok(Outcome::Current) => out.current += 1,
                 Ok(Outcome::Migrated { .. }) => out.migrated.push(original),
                 Ok(Outcome::Missing) => out.missing += 1,
@@ -153,7 +153,7 @@ pub fn folder(folder: &Path, wanted: &dyn Fn(&Path) -> bool, alive: &dyn Fn() ->
                 Err(Refusal::Moved) if std::fs::read(folder.join(name)).is_ok_and(|b| standing(&b) == Standing::Current) => out.current += 1,
                 Err(why) => out.refused.push((original, why)),
             },
-            _ => {}
+            Standing::Older(_) | Standing::NotASidecar => {}
         }
     }
     // A disk gone midway leaves the folder to be taken again whole, never its files said refused.

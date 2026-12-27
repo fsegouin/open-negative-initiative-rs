@@ -1,6 +1,5 @@
-//! The papers a print may be made on: ONI's own tones, the colour and the black and white papers each profiled from its
-//! maker's data sheet, and the Frontier SP-3000's print refitted from its measured table. A paper is a choice laid over
-//! the pure inversion; a new photo prints on ONI Default.
+//! The papers: ONI's tones, colour and black and white data sheets, and the Frontier SP-3000's print refitted from its
+//! table. A paper is a choice laid over the pure inversion; a new photo prints on ONI Default.
 
 use crate::stocks::PaperEntry;
 

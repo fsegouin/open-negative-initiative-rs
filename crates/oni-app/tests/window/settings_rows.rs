@@ -22,7 +22,7 @@ const PADDING: f32 = 24.0;
 const GROUP_GAP: f32 = 8.0;
 /// Each page's rows of keys by its section, the phone's aside as it shows only where pairing is offered.
 const ROWS: [(i32, &[&str]); 2] = [
-    (4, &["Check for Updates", "What's New"]),
+    (4, &["What's New"]),
     (4, &["Welcome", "Report a Problem\u{2026}", "Diagnostic Log"]),
 ];
 
@@ -71,6 +71,12 @@ pub(crate) fn every_settings_key_stays_on_its_page_in_every_language() {
     // Twin: the compiled interface's French Help row is too long for one line, so the reading meets a row
     // that would overflow; the live one reads English alone, every row on one line.
     assert!(!translated || carried > 0, "twin: some language's row would run past the page on one line");
+
+    // About offers no update; twin: the same reading finds the key it does offer.
+    settings.set_section(4);
+    rig.settle();
+    assert!(common::placed(&window, Role::Button, "Check for Updates").is_empty());
+    assert_eq!(common::placed(&window, Role::Button, "What's New").len(), 1);
 
     // A key opening a sheet of its own closes Settings first; twin: Colour Filtration's choice leaves it open.
     let heard = Rc::new(RefCell::new(Vec::new()));

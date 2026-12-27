@@ -359,6 +359,11 @@ pub fn staged(path: &Path, bytes: &[u8]) -> io::Result<Staged> {
     staged_with(path, false, true, |file| file.write_all(bytes))
 }
 
+/// `staged` through `write`, for bytes made as they are written.
+pub fn staged_through(path: &Path, write: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<Staged> {
+    staged_with(path, false, true, write)
+}
+
 /// `write_with` without handing the bytes to the drive, for a file made again when lost.
 pub fn cached_with(path: &Path, write: impl FnOnce(&mut File) -> io::Result<()>) -> io::Result<()> {
     landed(path, staged_with(path, false, false, write), &renamed)

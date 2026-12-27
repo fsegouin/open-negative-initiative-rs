@@ -205,7 +205,6 @@ impl Shell {
             help: super::help::Surfaces { console: None, welcome: None, manual: options.manual },
             nav,
             prepare: prepare::Roll::new(options.require_roll),
-            updates: updates::Updates::new(options.updates),
             year: year::Year::default(),
         };
         let ctl = Rc::new(Ctl {
@@ -230,7 +229,7 @@ impl Shell {
         Ok(Shell { window, ctl })
     }
 
-    /// The window wired, its colours, the gallery laid out, the ONI Trash counted, the updates and the
+    /// The window wired, its colours, the gallery laid out, the ONI Trash counted and the
     /// phone: a step each, in the order the shell has always taken them.
     pub fn rising(&self) -> Vec<crate::starter::Step> {
         use crate::starter::step;
@@ -257,7 +256,6 @@ impl Shell {
                     // The app opens on the gallery; nothing opens in the editor until a hand asks.
                     if let Some(window) = w.upgrade() {
                         window.global::<App>().set_gallery(true);
-                        window.global::<App>().set_dev(!crate::updates::stamped());
                     }
                     c.publish(true);
                     c.publish_bar();
@@ -271,10 +269,6 @@ impl Shell {
                     c.read_library();
                     c.publish_trash_rows();
                 }
-            }),
-            step(marked("Checking for updates"), {
-                let c = c.clone();
-                move || c.start_updates()
             }),
             step(marked("Reconnecting the paired phone"), move || {
                 let (offered, support) = {

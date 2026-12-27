@@ -20,8 +20,7 @@ impl Ctl {
     pub(in crate::app) fn wire_scanning(self: &Rc<Self>) {
         let Some(w) = self.window() else { return };
         let s = w.global::<Scanning>();
-        let formats = std::iter::once(tr("As the holder says")).chain(FORMATS.iter().map(|f| f.1));
-        s.set_formats(ModelRc::new(VecModel::from_iter(formats.map(Into::into))));
+        self.publish_scan_formats();
         let me = self.clone();
         s.on_refreshed(move || me.scanners_looked());
         let me = self.clone();
@@ -129,6 +128,13 @@ impl Ctl {
         if let Some(shot) = shot {
             self.scan_set(|d| (d.film, d.metered) = (shot.film, shot.metered));
         }
+    }
+
+    /// The formats the sheet offers, in the language spoken.
+    pub(in crate::app) fn publish_scan_formats(&self) {
+        let Some(w) = self.window() else { return };
+        let formats = std::iter::once(tr("As the holder says")).chain(FORMATS.iter().map(|f| tr(f.1)));
+        w.global::<Scanning>().set_formats(ModelRc::new(VecModel::from_iter(formats.map(Into::into))));
     }
 
     /// The sheet's choices as the desk holds them.
@@ -291,11 +297,6 @@ impl Ctl {
     /// The scans saved and those asked, of a scan quitting now would cut short.
     pub(in crate::app) fn scan_under_way(&self) -> Option<(usize, usize)> {
         desk(|d| d.scanning())
-    }
-
-    /// Whether a scan holds the scanner, from its frames looked for to its last one saved.
-    pub(in crate::app) fn scan_runs(&self) -> bool {
-        desk(|d| d.run.is_some())
     }
 
     /// Whether a scan saves under `folder`, which then keeps its name to the scan's end.

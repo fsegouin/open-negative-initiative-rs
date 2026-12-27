@@ -1,15 +1,13 @@
 // The Zone System's overlay on the canvas: on the whole photo, following its walk; hidden under a tool, a flight or a
 // stand-in until the render lands, and under Compare on the After side alone.
-import { Flight, ZoneOverlay, ZoneStrip, ZoneStyle, Button, ButtonSize, Icons, Colour, Label, TextRole, Tone, Space } from "ds/ds.slint";
+import { Flight, ZoneOverlay, ZoneBand, ZoneStrip, ZoneStyle, Button, ButtonSize, Icons, Label, TextRole, Tone, Space } from "ds/ds.slint";
 import { Canvas } from "canvas_state.slint";
 import { KeyWords } from "key_words.slint";
 import { Zones } from "zones_state.slint";
 export { Zones }
 
 // The strip under the histogram on the readout's glass; while no zones can show, why.
-export component ZonesReadout inherits Rectangle {
-    height: ZoneStyle.readout;
-    background: Colour.readout;
+export component ZonesReadout inherits ZoneBand {
     if Zones.note == "": ZoneStrip {
         x: ZoneStyle.inset-across;
         y: ZoneStyle.inset;
@@ -49,7 +47,7 @@ export component ZonesLayer inherits Rectangle {
     in property <length> shift;
     in property <float> fade;
     property <length> split-x: Canvas.split >= 0 ? root.width * Canvas.split : 0px;
-    visible: Zones.laid && !Canvas.cropping && !Canvas.painting && !Canvas.scratching && !Canvas.picking-base && !Canvas.together
+    visible: Zones.laid && !Zones.under-tool && !Canvas.together
         && (Canvas.stand-in.width == 0 || Canvas.stand-in-landed == Canvas.stand-in-serial) && !Flight.canvas-covered;
     accessible-role: image;
     accessible-label: Zones.summary;

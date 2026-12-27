@@ -136,6 +136,8 @@ export global Canvas {
     callback paint-start(length, length);
     callback paint-move(length, length);
     callback paint-end();
+    // A scroll with Shift held in De-dust: the wheel's delta sizes the brush.
+    callback brush-scrolled(length, length);
     callback scratch-clicked(length, length);
     callback resized();
     callback double-clicked();

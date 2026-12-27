@@ -96,7 +96,7 @@ fn a_scratchs_patches_repair_it_meet_with_no_seam_and_hold_the_scan_elsewhere() 
     assert!((140..WIDE - 20).all(|x| (-14i32..=14).all(|o| held[(row(x as f64) as i32 + o) as usize * WIDE + x])));
     // Twin: repaired part by part, the pieces are cut elsewhere and the overlaps disagree.
     let whole = scratch();
-    let alone: Vec<Part> = whole.parts().flat_map(|p| made(&Scratch { id: whole.id, path: p.stroke.clone(), base: BASE }, &hurt, (WIDE, HIGH)).into_iter().flatten()).collect();
+    let alone: Vec<Part> = whole.parts().flat_map(|p| made(&Scratch { id: whole.id, path: p.stroke.clone(), base: BASE, reading: None }, &hurt, (WIDE, HIGH)).into_iter().flatten()).collect();
     assert!(laid(&hurt, (WIDE, HIGH), &alone).2 > 0);
 }
 

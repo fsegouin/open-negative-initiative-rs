@@ -9,10 +9,7 @@ impl Ctl {
         let g = window.global::<Presets>();
         g.set_tints(ModelRc::new(VecModel::from(Tint::ALL.iter().map(|t| colour(t.components())).collect::<Vec<_>>())));
         g.set_tint_inks(ModelRc::new(VecModel::from(Tint::ALL.iter().map(|t| ink(*t)).collect::<Vec<_>>())));
-        g.set_tint_names(ModelRc::new(VecModel::from(Tint::ALL.iter().map(|t| SharedString::from(t.label())).collect::<Vec<_>>())));
-        g.set_balance_help(tr(carries::WHITE_BALANCE_HELP).into());
-        g.set_carries_nothing(tr(carries::CARRIES_NOTHING).into());
-        g.set_balance_names(ModelRc::new(VecModel::from(WhiteBalance::ALL.iter().map(|b| SharedString::from(b.label())).collect::<Vec<_>>())));
+        me.publish_preset_words();
         let index = |i: i32| usize::try_from(i).ok();
         let p = me.clone();
         g.on_hover(move |i| p.hover_preset(index(i)));
@@ -110,6 +107,16 @@ impl Ctl {
         }
         self.state.borrow_mut().shelf.held = held;
         self.publish_presets();
+    }
+
+    /// The preset sheet's fixed words, in the language spoken.
+    pub(in crate::app) fn publish_preset_words(&self) {
+        let Some(w) = self.window() else { return };
+        let g = w.global::<Presets>();
+        g.set_tint_names(ModelRc::new(VecModel::from(Tint::ALL.iter().map(|t| SharedString::from(t.label())).collect::<Vec<_>>())));
+        g.set_balance_help(tr(carries::WHITE_BALANCE_HELP).into());
+        g.set_carries_nothing(tr(carries::CARRIES_NOTHING).into());
+        g.set_balance_names(ModelRc::new(VecModel::from(WhiteBalance::ALL.iter().map(|b| SharedString::from(b.label())).collect::<Vec<_>>())));
     }
 
     /// The deck, its hint and the Settings menu's list, from the shelf and the targets.

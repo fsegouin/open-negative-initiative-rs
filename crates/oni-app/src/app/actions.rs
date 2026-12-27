@@ -158,7 +158,6 @@ impl Ctl {
                 self.replay_welcome();
             }
             Act::Report => self.open_report(),
-            Act::CheckUpdates | Act::Update => self.check_for_updates(true),
             Act::Wrapped => self.show_wrapped(super::year::told_year(oni_library::wrapped::today())),
             Act::PairPhone => self.pair_phone(),
             Act::ScanFilm => self.scan_film(),

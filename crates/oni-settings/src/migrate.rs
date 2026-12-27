@@ -44,6 +44,7 @@ pub mod film_effects;
 pub mod film_grain;
 pub mod measured_dyes;
 pub mod one_face;
+pub mod origin;
 pub mod own_film;
 pub mod papers_redone;
 pub mod cube_films;
@@ -53,6 +54,7 @@ pub mod silver_share;
 pub mod sixteen;
 pub mod slide_on_chain;
 pub mod reversal_unshipped;
+pub mod scratch_readings;
 
 #[cfg(test)]
 mod checks;
@@ -135,21 +137,16 @@ pub(crate) fn asked<R>(original: &Path, mosaic: Option<bool>, then: impl Fn(&Fac
 pub enum Standing {
     Current,
     Older(i64),
+    /// A later build's, or the other build's: read, never rewritten.
     Newer(i64),
     /// Not a JSON object.
     NotASidecar,
 }
 
-/// The version alone is read, the rest skipped unparsed.
+/// The version alone is read, the rest skipped unparsed but at the number two builds gave.
 pub fn standing(bytes: &[u8]) -> Standing {
     let Some(s) = document::sniffed(bytes) else { return Standing::NotASidecar };
-    if s.version > VERSION {
-        Standing::Newer(s.version)
-    } else if s.named && s.version == VERSION {
-        Standing::Current
-    } else {
-        Standing::Older(s.version)
-    }
+    origin::classified(s.version, s.named, || serde_json::from_slice(bytes).ok())
 }
 
 /// A stored document read to this format, in its types.
@@ -238,45 +235,55 @@ pub fn converted(bytes: &[u8], facts: &Facts) -> Result<Converted, Refusal> {
 /// newer document read as far as these types read it when `newer` allows it.
 pub fn reading(bytes: &[u8], facts: &Facts, newer: bool) -> Result<(Converted, Option<Refusal>), Refusal> {
     let stored = stored(bytes)?;
-    let version = crate::tolerant::ns_integer(stored.get("version")).unwrap_or(0);
-    if version > VERSION && !newer {
-        return Err(Refusal::Newer(version));
+    let from = origin::version(&stored);
+    let standing = standing(bytes);
+    let ahead = matches!(standing, Standing::Newer(_));
+    if ahead && !newer {
+        return Err(Refusal::Newer(from));
     }
+    let version = if ahead { from } else { origin::shared(from) };
     let raw = stored.get("settings").cloned();
     let versions_raw = stored.get("versions").and_then(Value::as_array).cloned().unwrap_or_default();
     let (mut converted, scanner) = if document::sniffed(bytes).is_some_and(|s| s.named) && version >= chain::NAMED_VERSION {
         let document = document::typed(bytes).map_err(Refusal::Unreadable)?;
-        if version >= VERSION {
-            return Ok((Converted { document, from: version, draft: None }, None));
+        if ahead || standing == Standing::Current {
+            return Ok((Converted { document, from, draft: None }, None));
         }
         let scanner = one_face::Scanner::read(raw.as_ref()).map_err(Refusal::Unreadable)?;
-        (Converted { document: Document { version: VERSION, ..document }, from: version, draft: None }, scanner)
+        (Converted { document: Document { version: VERSION, ..document }, from, draft: None }, scanner)
     } else {
         // Only the oldest formats ask how the file decodes, as asking reads the original.
         let mosaic = if version < chain::PRIMARIES_HELD_VERSION { Some(facts.mosaic.get()?) } else { None };
         earlier(stored, version, mosaic).map_err(Refusal::Unreadable)?
     };
-    let (settings, mut held) = caught_up(version, std::mem::take(&mut converted.document.settings), raw.as_ref(), facts, &scanner);
+    let (settings, mut held) = caught_up((version, from), std::mem::take(&mut converted.document.settings), raw.as_ref(), facts, &scanner);
     converted.document.settings = settings;
     // A version kept is the photo's settings of the same format: it takes every step they take.
     for (at, kept) in converted.document.versions.iter_mut().enumerate() {
         let raw = versions_raw.get(at).and_then(|v| v.get("settings")).cloned();
         let scanner = one_face::Scanner::read(raw.as_ref()).map_err(Refusal::Unreadable)?;
-        let (settings, why) = caught_up(version, std::mem::take(&mut kept.settings), raw.as_ref(), facts, &scanner);
+        let (settings, why) = caught_up((version, from), std::mem::take(&mut kept.settings), raw.as_ref(), facts, &scanner);
         kept.settings = settings;
         held = held.or(why);
     }
     let line = std::mem::take(&mut converted.document.exif_line);
     converted.document.exif_line = scan_line::caught_up(version, line, facts.exif);
-    if version > VERSION {
-        converted.document.version = version;
+    converted.from = from;
+    if ahead {
+        converted.document.version = from;
     }
     Ok((converted, held))
 }
 
 /// One stored settings object brought to this format through the steps that ask the file's facts, then the typed
-/// ones; the step a missing fact stopped said apart, the settings read without it.
-fn caught_up(version: i64, settings: PipelineSettings, raw: Option<&Value>, facts: &Facts, scanner: &one_face::Scanner) -> (PipelineSettings, Option<Refusal>) {
+/// ones, `version` the shared steps' number and `from` its own; the step a missing fact stopped said apart, passed over.
+fn caught_up(
+    (version, from): (i64, i64),
+    settings: PipelineSettings,
+    raw: Option<&Value>,
+    facts: &Facts,
+    scanner: &one_face::Scanner,
+) -> (PipelineSettings, Option<Refusal>) {
     let mut held = None;
     let settings = match matrices::caught_up(version, settings.clone(), facts.matrix) {
         Ok(s) => s,
@@ -300,30 +307,32 @@ fn caught_up(version: i64, settings: PipelineSettings, raw: Option<&Value>, fact
             grain_size::unfiled(version, settings, raw)
         }
     };
-    (typed_steps(version, settings, raw, raw, scanner), held)
+    (origin::own_steps(from, typed_steps(version, settings, raw, raw, scanner)), held)
 }
 
 /// A settings document outside a sidecar (a preset file, a share code, a paste): no file, no facts.
 /// Any `oni-` document of format 22 on reads its settings as they stand, their shape unmoved since.
 pub fn document(bytes: &[u8]) -> Result<Converted, Refusal> {
     let stored = stored(bytes)?;
-    let version = crate::tolerant::ns_integer(stored.get("version")).unwrap_or(0);
-    if version > VERSION {
-        return Err(Refusal::Newer(version));
+    let from = origin::version(&stored);
+    if matches!(origin::classified(from, true, || Some(Value::Object(stored.clone()))), Standing::Newer(_)) {
+        return Err(Refusal::Newer(from));
     }
+    let version = origin::shared(from);
     let named = stored.get("format").and_then(Value::as_str).is_some_and(|f| f.starts_with("oni-"));
     if named && version >= chain::NAMED_VERSION {
         let raw = stored.get("settings").cloned().unwrap_or(Value::Object(Object::new()));
         let settings: PipelineSettings = serde_json::from_value(raw.clone()).map_err(|e| Refusal::Unreadable(Failure::Malformed(e.to_string())))?;
         let scanner = one_face::Scanner::read(Some(&raw)).map_err(Refusal::Unreadable)?;
         let settings = grain_size::unfiled(version, settings, Some(&raw));
-        let settings = typed_steps(version, settings, Some(&raw), Some(&raw), &scanner);
-        return Ok(Converted { document: Document::of(settings), from: version, draft: None });
+        let settings = origin::own_steps(from, typed_steps(version, settings, Some(&raw), Some(&raw), &scanner));
+        return Ok(Converted { document: Document::of(settings), from, draft: None });
     }
     let raw = stored.get("settings").cloned();
     let (mut converted, scanner) = earlier(stored, version, None).map_err(Refusal::Unreadable)?;
     let settings = grain_size::unfiled(version, std::mem::take(&mut converted.document.settings), raw.as_ref());
-    converted.document.settings = typed_steps(version, settings, None, raw.as_ref(), &scanner);
+    converted.document.settings = origin::own_steps(from, typed_steps(version, settings, None, raw.as_ref(), &scanner));
+    converted.from = from;
     Ok(converted)
 }
 

@@ -311,3 +311,31 @@ fn a_refused_save_leaves_no_temporary() {
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&fine);
 }
+
+#[test]
+fn a_preset_of_the_other_build_is_neither_read_nor_rewritten_and_this_build_s_own_is_brought() {
+    let dir = folder("two-builds");
+    std::fs::create_dir_all(&dir).unwrap();
+    let preset = sample();
+    let written = |version: i64, change: &dyn Fn(&mut Value)| {
+        let mut object: Value = serde_json::from_str(&encode(&preset).unwrap()).unwrap();
+        object["version"] = version.into();
+        change(&mut object);
+        serde_json::to_vec(&object).unwrap()
+    };
+    let foreign = |v: &mut Value| v["settings"]["rollReference"] = serde_json::json!({"film": [0.1, 0.2, 0.3]});
+    let others = [("a.json", written(96, &|_| ())), ("b.json", written(97, &foreign)), ("c.json", written(108, &|_| ()))];
+    for (name, bytes) in &others {
+        std::fs::write(dir.join(name), bytes).unwrap();
+    }
+    std::fs::write(dir.join("own.json"), written(97, &|_| ())).unwrap();
+    assert_eq!(migrate::brought(&dir), 1);
+    for (name, bytes) in &others {
+        assert_eq!(&std::fs::read(dir.join(name)).unwrap(), bytes, "{name}");
+        assert!(decode(bytes).is_none(), "{name}");
+    }
+    let own = std::fs::read(dir.join("own.json")).unwrap();
+    assert_eq!(oni_settings::document::version_of(&own), Some(oni_settings::document::VERSION));
+    assert_eq!(decode(&own), Some(preset));
+    let _ = std::fs::remove_dir_all(&dir);
+}

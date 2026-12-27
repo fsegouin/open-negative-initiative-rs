@@ -240,9 +240,16 @@ the code; a costly trap keeps its constraint and its number in two lines.
   scan, where bare film lies past the crop, and the crop again on every way out (`Ctl::base_picking`).
 - **The sidecar format is ONI's to change** (`oni-frame`, plain `serde_json` of `oni_settings::document`): every older file migrates on its
   own (`oni_settings::migrate`, the launch's sweep or its first read), never lost; an older build opens it read-only.
+- **This build numbers its sidecar formats from 10097** (user's call, 2026-12-27), as the build it is forked from goes on from 95, the last
+  format both share. One rule tells whose a file is, on sidecars and presets alike (`migrate::origin::classified`): up to 95, and a 97
+  holding none of the other build's keys, is brought; 96, a 97 holding one and 98 to 10096 are the other build's, read and never rewritten.
+  Every format from 10097 to the current is this build's (`origin::FIRST_VERSION`). A step taken from that build reads this one's files at 95
+  (`origin::shared`); this one's own steps (`origin::own_steps`) run after them, on the number the file holds.
+- **No update is looked for and nothing is reported on its own** (user's call, 2026-12-27): the official app would come without this one's
+  features. The project's site is reached by a hand's gesture alone (its manual, its contest, a report sent), which `tests/site.rs` holds.
 - **A dust stroke is kept on the scan, not on the frame** (sidecar format 21): the corrections are laid before the crop,
   turns and angle, so no framing moves them.
-- **A scratch is measured, never filled** (Scratches, sidecar format 97): a long scratch lets light through, read as a share of the silver
+- **A scratch is measured, never filled** (Scratches, sidecar format 10097): a long scratch lets light through, read as a share of the silver
   it took, fitted along its path with its place and width, and taken away, so the film's own detail and grain stay
   (`oni_measure::scratch`). It is fitted only where the film holds over 0.1 of silver in natural log light: on bare film the share divides
   by almost nothing and the smoothing carries that error into the picture. A click follows it (`scratch::trace`) and changes nothing until
@@ -251,8 +258,10 @@ the code; a costly trap keeps its constraint and its number in two lines.
   searched once, as faint as any, and Sensitivity (50 % at rest, kept) only tells whether it shows. The tool shows the whole scan, its crop
   removed from the render alone: a picture keeps the framing it was rendered under (`Placed::geometry`), which a click and the lines read.
   A roll with no film base takes a clear film picked in the tool (`clear_film`, each photo's own decode light), which no render, balance or
-  patch key reads; a film base wins over it. The photo keeps a scratch's path and the base it was measured on at its Repair,
-  which a roll read again in its camera's own channels lays on its film as read there (`scratch::base::reread`);
+  patch key reads; a film base wins over it. The photo keeps a scratch's path, the base it was measured on at its Repair and the reading of
+  the file that base is light in (`Scratch::reading`): the base moves only where the photo is read otherwise, onto the film's light there
+  (`scratch::base::measured`). A clear film too is light in one reading: it reaches the frames read alike, and a camera matrix or source
+  encoding changed has it read again behind the hand, in the same step (`scratching::reread`);
   one repair is made whole, then cut into parts laid as patches with no feather, which would fade them at the scan's edge, under the dust (`PipelineSettings::repairs`, what every reader of patches walks).
 - **A dust patch lies on the decoded scan**, before the capture's exposure and the flat-field, and its file names the
   file's reading and the scratches repaired under it (`PatchKey::under`): a gain slider never drops or re-heals a patch, which

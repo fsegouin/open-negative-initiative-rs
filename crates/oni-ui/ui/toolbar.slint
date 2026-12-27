@@ -38,12 +38,8 @@ export global Bar {
     out property <bool> prepare-first: !Bar.editing && Library.roll-unmeasured;
     // EXPORT can act: in the editor on the photo or the frames picked, in the gallery as the menu's Export.
     out property <bool> exportable: Bar.editing ? Bar.has-photo || Bar.targets > 0 : Menus.live.export;
-    // The archive with no roll to prepare, nothing to export and no update: ADD FOLDER… is the primary.
-    out property <bool> add-first: !Bar.editing && Bar.archive && !Bar.prepare-first && !Bar.exportable && Bar.update-title == "";
-    // `ExportButton`'s second face: an update outranks the export, and says to what.
-    in property <string> update-title;
-    in property <string> update-help;
-    in property <bool> updating;
+    // The archive with no roll to prepare, and nothing to export: ADD FOLDER… is the primary.
+    out property <bool> add-first: !Bar.editing && Bar.archive && !Bar.prepare-first && !Bar.exportable;
     in property <string> undo-title: @tr("Undo");
     in property <string> redo-title: @tr("Redo");
     // Room the window's traffic lights take on macOS, read from the window, zero elsewhere.
@@ -360,19 +356,17 @@ export component Toolbar inherits Surface {
             }
         }
         own := Own { compact: root.compact; }
-        // `ExportButton`: one slot in both screens, EXPORT or an update over it, the primary except beside a
+        // `ExportButton`: one slot in both screens, the primary except beside a
         // roll awaiting Prepare Roll or under a tool; hidden while a roll is prepared.
         Cap {
-            property <bool> update: Bar.update-title != "";
             visible: !Preparing.shown;
-            action: self.update ? Act.update : Act.export;
-            text: self.update ? (Bar.updating ? @tr("UPDATING") : Bar.update-title) : @tr("EXPORT");
-            icon: self.update ? Icons.update : Icons.export;
+            action: Act.export;
+            text: @tr("EXPORT");
+            icon: Icons.export;
             kind: !Bar.prepare-first && !root.tool ? ButtonKind.accent : ButtonKind.plain;
             fixed-width: ShellStyle.export-width;
-            help: self.update ? Bar.update-help
-                : Bar.targets > 1 ? @tr("Export {} photos ({})", Bar.targets, KeyWords.command + "E") : @tr("Export ({})", KeyWords.command + "E");
-            enabled: self.update ? !Bar.updating : Bar.exportable;
+            help: Bar.targets > 1 ? @tr("Export {} photos ({})", Bar.targets, KeyWords.command + "E") : @tr("Export ({})", KeyWords.command + "E");
+            enabled: Bar.exportable;
         }
     }
 }

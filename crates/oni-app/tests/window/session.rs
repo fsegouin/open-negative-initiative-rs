@@ -4,9 +4,10 @@
 use oni_app::app::{Options, Shell};
 use oni_app::preferences::{self, Preferences};
 use oni_app::{App, AppSettings, Bar, DS, Menus};
+use i_slint_backend_testing::AccessibleRole as Role;
 use oni_core::{Archive, EditorStore};
-use slint::ComponentHandle;
 use slint::platform::WindowEvent;
+use slint::{ComponentHandle, Model};
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -50,12 +51,31 @@ pub(crate) fn the_tile_size_and_the_muted_clicks_outlast_the_session() {
         rig.pump();
         rig.shot(&format!("settings-{name}"));
     }
+    // What each control draws is told to a screen reader: the page shown, the tab held, a switch's state.
+    let of = |role, label: &str| i_slint_backend_testing::ElementHandle::find_by_accessible_label(&first.window, label).find(|e| e.accessible_role() == Some(role));
+    sheet.set_section(0);
+    rig.pump();
+    assert_eq!(of(Role::ListItem, "General").and_then(|e| e.accessible_item_selected()), Some(true));
+    // Twin: a page not shown says so.
+    assert_eq!(of(Role::ListItem, "Editor").and_then(|e| e.accessible_item_selected()), Some(false));
+    assert_eq!(of(Role::Tab, "Archive").and_then(|e| e.accessible_item_selected()), Some(true));
+    sheet.set_section(1);
+    rig.pump();
+    let switches: Vec<_> = i_slint_backend_testing::ElementRoot::root_element(&first.window).query_descendants().match_accessible_role(Role::Checkbox).find_all();
+    assert!(!switches.is_empty() && switches.iter().all(|e| e.accessible_checkable() == Some(true)));
     // French from the General page: the interface's words and those the Rust side lays change together.
     sheet.set_section(0);
     sheet.invoke_language_picked(2);
     rig.pump();
     rig.shot("settings-general-fr");
     assert_eq!(first.window.global::<Menus>().get_titles().sound.as_str(), "Rétablir les clics des touches");
+    let presets = first.window.global::<oni_app::Presets>();
+    let carried = || presets.get_balance_names().row_data(0).unwrap();
+    assert_eq!(carried().as_str(), oni_i18n::tr("Not carried"));
+    assert_ne!(carried().as_str(), "Not carried", "twin: the English the sheet was wired in");
+    // Empty outside the pause, when it has nothing to translate.
+    let pause = first.window.global::<oni_app::Help>().get_pause_line();
+    assert!(!pause.starts_with("Development"), "{pause}");
     sheet.invoke_language_picked(1);
     rig.pump();
     assert_eq!(first.window.global::<Menus>().get_titles().sound.as_str(), "Unmute Key Clicks", "twin: English again");

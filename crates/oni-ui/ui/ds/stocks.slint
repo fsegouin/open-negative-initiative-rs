@@ -147,6 +147,8 @@ export component StockMenu inherits PopupWindow {
                         background: i == root.at ? MenuStyle.lit : Colour.raised.transparentize(1);
                         accessible-role: button;
                         accessible-label: line.name;
+                        accessible-item-selectable: true;
+                        accessible-item-selected: i == root.current;
                         accessible-action-default => { root.choose(i); }
                         HorizontalLayout {
                             padding-left: Space.s;

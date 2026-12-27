@@ -29,8 +29,6 @@ pub struct Options {
     /// A photo of a roll never prepared opens no editor, a notice saying to prepare its roll: on in the app, off for a
     /// check opening bare frames by hand.
     pub require_roll: bool,
-    /// The update feed's reader; none looks nowhere, as the checks run.
-    pub updates: Option<Updater>,
     /// The general pasteboard in the app, a board of the process's own for a check.
     pub pasteboard: Box<dyn crate::pasteboard::Board>,
     /// Names the volume a path lies on: the system's in the app, a check's own for its folders.
@@ -129,7 +127,6 @@ impl Default for Options {
             // The app hands this machine's; a check gets none unless it hands its own.
             computer: oni_library::navigator::Computer::none(),
             require_roll: false,
-            updates: None,
             pasteboard: Box::new(crate::pasteboard::Memory::default()),
             identify: oni_library::places::system(),
             phone: phone::offered(),

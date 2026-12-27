@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 use crate::common;
 use crate::help_demo::{clip_pixels, press_help};
 
-const DUST: &str = "Paint over a speck or a scratch: a matching patch of the same photo covers it.";
+const DUST: &str = "Paint over a speck or a scratch: a matching patch of the same photo covers it. Scroll with Shift held to resize the brush.";
 const FILM_STOCK: &str = "Pick the film this roll was shot on. Exports name it; a digital roll's photos are shot on it.";
 
 /// The card a mark opened, where the window stands it.

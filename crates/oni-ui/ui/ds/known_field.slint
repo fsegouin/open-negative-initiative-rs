@@ -124,6 +124,8 @@ export component KnownField inherits HorizontalLayout {
                 height: body.preferred-height;
                 accessible-role: button;
                 accessible-label: card.name;
+                accessible-item-selectable: true;
+                accessible-item-selected: card.name == entry.text;
                 accessible-action-default => { root.pick(card.name); }
                 touch := TouchArea { mouse-cursor: pointer; clicked => { root.pick(card.name); } }
                 PickedGround { hovered: touch.has-hover; picked: card.name == entry.text; }

@@ -2,7 +2,16 @@
 //! Colour's pick moves the blacks of every frame, this one no pixel.
 
 use super::*;
-use oni_settings::PipelineSettings;
+use crate::app::prepare::measure::measuring_start;
+use oni_settings::{ConversionMode, PipelineSettings};
+
+/// The settings the light of bare film is read from in the decode `s` reads, which its scratches are repaired on: as a
+/// colour negative's, each channel its own, where a black and white frame is read as one grey.
+pub(in crate::app) fn film_start(s: &PipelineSettings, stock: Option<&str>) -> PipelineSettings {
+    let window = s.geometry.measure_window.unwrap_or(s.geometry.crop);
+    let start = measuring_start(s, ConversionMode::Negative, window, None, s.capture_stops, stock);
+    PipelineSettings { rgb_passes: s.rgb_passes.clone(), primaries_converted: s.primaries_converted, camera_channels: s.camera_channels, ..start }
+}
 
 impl Scratching {
     /// The pick let go; whether it was armed.

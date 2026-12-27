@@ -44,6 +44,7 @@ pub(crate) const CHECKS: &[(&str, fn())] = &[
     check!(frame_owner::the_frame_after_a_trashed_one_is_laid_at_the_kept_zoom),
     check!(frame_owner::a_preview_landing_for_a_frame_left_changes_nothing),
     check!(folder_owner::a_folder_asked_keeps_the_one_shown_whole_until_its_read_lands),
+    check!(dedust_brush::a_scroll_with_shift_sizes_the_brush_and_leaves_the_photo_where_it_is),
     check!(dedust_grid::a_click_lays_a_dot_and_a_tile_shows_its_correction_alone_with_its_source),
     check!(flat_drag::a_flat_field_drag_keeps_every_patch),
     check!(dedust_turn::a_stroke_stays_on_its_scan_point_through_turns_and_mirrors),

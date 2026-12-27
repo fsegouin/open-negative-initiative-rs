@@ -137,10 +137,6 @@ msgstr "Eliminar un preajuste"
 msgid "Help"
 msgstr "Ayuda"
 
-#: crates/oni-ui/ui/app.slint
-msgid "Check for Updates…"
-msgstr "Buscar actualizaciones…"
-
 #: crates/oni-ui/ui/app.slint crates/oni-ui/ui/help.slint
 msgid "ONI Manual"
 msgstr "Manual de ONI"
@@ -1872,8 +1868,8 @@ msgid "Dust & Scratches"
 msgstr "Polvo y arañazos"
 
 #: crates/oni-ui/ui/panel/dedust_tab.slint
-msgid "Paint over a speck or a scratch: a matching patch of the same photo covers it."
-msgstr "Pinta sobre una mota o un arañazo: un parche a juego de la misma foto lo cubre."
+msgid "Paint over a speck or a scratch: a matching patch of the same photo covers it. Scroll with Shift held to resize the brush."
+msgstr "Pinta sobre una mota o un arañazo: un parche a juego de la misma foto lo cubre. Desplázate con Mayús pulsada para cambiar el tamaño del pincel."
 
 #: crates/oni-core/src/preset_parameters.rs crates/oni-ui/ui/panel/details_tab.slint
 msgid "Sharpening"
@@ -2845,10 +2841,6 @@ msgid "Signs ONI out of The Lens DB; your Kit stays there"
 msgstr "Desconecta ONI de The Lens DB; tu kit sigue allí"
 
 #: crates/oni-ui/ui/settings.slint
-msgid "Check for Updates"
-msgstr "Buscar actualizaciones"
-
-#: crates/oni-ui/ui/settings.slint
 msgid "What's New"
 msgstr "Novedades"
 
@@ -3071,10 +3063,6 @@ msgstr "Galería (Esc)"
 #: crates/oni-ui/ui/toolbar.slint
 msgid "Editor (Return)"
 msgstr "Editor (Intro)"
-
-#: crates/oni-ui/ui/toolbar.slint
-msgid "UPDATING"
-msgstr "ACTUALIZANDO"
 
 #: crates/oni-ui/ui/toolbar.slint
 msgid "Export {} photos ({})"
@@ -5142,6 +5130,14 @@ msgstr "Escaneo incompleto, el escáner envió solo parte del fotograma. Fotogra
 msgid "Scan may be blurred, the scanner could not focus. Frames: {frames}."
 msgstr "Escaneo quizá borroso, el escáner no pudo enfocar. Fotogramas: {frames}."
 
+#: crates/oni-app/src/app/scanning/desk.rs
+msgid "35 mm, half frame"
+msgstr "35 mm, medio fotograma"
+
+#: crates/oni-app/src/app/scanning/desk.rs
+msgid "6 × 4.5"
+msgstr "6 × 4,5"
+
 #: crates/oni-app/src/app/scanning/run.rs
 msgid "Finding the frames…"
 msgstr "Buscando los fotogramas…"
@@ -5196,7 +5192,7 @@ msgstr "La película está fuera."
 msgid "This holder is taken out by hand."
 msgstr "Este portapelículas se retira a mano."
 
-#: crates/oni-app/src/app/scratching/film.rs
+#: crates/oni-app/src/app/scratching/film.rs crates/oni-app/src/app/scratching/reread.rs
 msgid "Pick the Clear Film"
 msgstr "Elegir la película transparente"
 
@@ -5299,10 +5295,6 @@ msgid "Counting the ONI Trash"
 msgstr "Contando la Papelera de ONI"
 
 #: crates/oni-app/src/app/shell.rs
-msgid "Checking for updates"
-msgstr "Buscando actualizaciones"
-
-#: crates/oni-app/src/app/shell.rs
 msgid "Reconnecting the paired phone"
 msgstr "Reconectando el teléfono vinculado"
 
@@ -5353,22 +5345,6 @@ msgstr "ONI Flat"
 #: crates/oni-app/src/app/together.rs
 msgid "{count} frames together"
 msgstr "{count} fotogramas juntos"
-
-#: crates/oni-app/src/app/updates.rs
-msgid "Download"
-msgstr "Descargar"
-
-#: crates/oni-app/src/app/updates.rs
-msgid "Update Not Installed Yet"
-msgstr "Actualización aún sin instalar"
-
-#: crates/oni-app/src/app/updates.rs
-msgid "An export or a scan is under way. The update is in Downloads, its signature checked: once that work is done, quit ONI and open it to install."
-msgstr "Hay una exportación o un escaneo en curso. La actualización está en Descargas, con su firma verificada: cuando termine, sal de ONI y ábrela para instalarla."
-
-#: crates/oni-app/src/app/updates.rs
-msgid "{name} is in Downloads, its signature checked: open it to install."
-msgstr "{name} está en Descargas, con su firma verificada: ábrelo para instalarlo."
 
 #: crates/oni-app/src/app/workers.rs
 msgid "its file is unreachable"
@@ -5899,46 +5875,6 @@ msgstr "Positivo color genérico"
 #: crates/oni-app/src/stocks.rs
 msgid "Generic Redscale"
 msgstr "Redscale genérica"
-
-#: crates/oni-app/src/updates.rs
-msgid "UPDATE"
-msgstr "ACTUALIZAR"
-
-#: crates/oni-app/src/updates.rs
-msgid "You’re up-to-date!"
-msgstr "¡Estás al día!"
-
-#: crates/oni-app/src/updates.rs
-msgid "Download version {version} · export stays on {key}"
-msgstr "Descargar la versión {version} · exportar sigue en {key}"
-
-#: crates/oni-app/src/updates.rs
-msgid "A new version of {app} is available!"
-msgstr "¡Hay una nueva versión de {app} disponible!"
-
-#: crates/oni-app/src/updates.rs
-msgid "{app} {version} is now available—you have {current}. Would you like to download it now?"
-msgstr "{app} {version} ya está disponible (tienes la {current}). ¿Quieres descargarla ahora?"
-
-#: crates/oni-app/src/updates.rs
-msgid "{app} {version} is currently the newest version available."
-msgstr "{app} {version} es la versión más reciente disponible."
-
-#: crates/oni-app/src/updates.rs
-msgid "Update Error!"
-msgstr "¡Error de actualización!"
-
-#: crates/oni-app/src/updates.rs
-msgid "An error occurred in retrieving update information. Please try again later."
-msgstr "Se ha producido un error al obtener la información de la actualización. Inténtalo de nuevo más tarde."
-
-#: crates/oni-app/src/updates.rs
-msgid "An error occurred while downloading the update. Please try again later."
-msgstr "Se ha producido un error al descargar la actualización. Inténtalo de nuevo más tarde."
-
-#: crates/oni-app/src/updates.rs
-msgid "The update is improperly signed and could not be validated. Please try again later or contact the app developer."
-msgstr "La actualización no está firmada correctamente y no se ha podido validar. Inténtalo de nuevo más tarde o ponte en contacto con el desarrollador de la app."
 
 #: crates/oni-app/src/web.rs
 msgid "the download ended before the file did"

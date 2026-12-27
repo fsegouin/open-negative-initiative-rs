@@ -222,3 +222,79 @@ fn a_clear_film_picked_reaches_its_roll_as_each_capture_was_exposed_and_moves_no
     assert_eq!([store.settings().clone(), read(&p[1])], [before[0].clone(), before[1].clone()]);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A scratch measured on the reading `read`.
+fn scratched(read: u64) -> oni_settings::frame::Scratch {
+    let line = vec![oni_settings::cg::Point::new(0.0, 0.5), oni_settings::cg::Point::new(1.0, 0.5)];
+    oni_settings::frame::Scratch { reading: Some(read), ..oni_settings::frame::Scratch::new(line, [0.9; 3]) }
+}
+
+#[test]
+fn a_clear_film_reaches_the_frames_read_alike_alone_and_moves_the_scratches_of_another_reading() {
+    let r = Id::new();
+    let here = on(r).film_reading();
+    let otherwise = PipelineSettings { camera_channels: true, ..on(r) };
+    let alike = PipelineSettings { scratches: vec![scratched(here), scratched(otherwise.film_reading())], ..on(r) };
+    let (mut store, dir, p) = frames("clear-film-reading", vec![("a.tif", on(r)), ("b.tif", otherwise), ("c.tif", alike.clone())]);
+    let film = [0.4, 0.2, 0.1];
+    assert_eq!(store.lay_clear_film(film, "Pick the Clear Film"), 2);
+    assert_eq!(read(&p[1]).clear_film, None);
+    // Twin: a frame read as the open one takes it, its scratch measured on this reading left as its Repair measured it.
+    let laid = read(&p[2]);
+    assert_eq!((laid.clear_film, &laid.scratches[0]), (Some(film), &alike.scratches[0]));
+    assert_eq!((laid.scratches[1].base, laid.scratches[1].reading), (film, Some(here)));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_clear_film_read_behind_the_hand_reaches_its_photo_and_roll_whatever_folder_is_open() {
+    let (r, film) = (Id::new(), Some([0.4, 0.2, 0.1]));
+    let laid = vec![("Other/a.tif", on(r)), ("Roll/b.tif", on(r)), ("Roll/c.tif", on(r)), ("Roll/d.tif", on(Id::new()))];
+    let (mut store, dir, p) = frames("clear-film-folders", laid);
+    let from = PipelineSettings { clear_film: film, ..on(r) };
+    let pick = |s: &PipelineSettings, light| PipelineSettings { clear_film: Some(light), ..s.clone() };
+    assert_eq!(store.lay_film_light(&p[1], &from, "Pick the Clear Film", pick), 2);
+    assert_eq!([read(&p[1]).clear_film, read(&p[2]).clear_film], [film, film]);
+    // Twins: another roll, and a copy of this one in the open photo's folder, are not reached.
+    assert_eq!([read(&p[3]).clear_film, store.settings().clear_film], [None, None]);
+    store.set_archive_paths(vec![p[0].clone()]);
+    let again = PipelineSettings { clear_film: Some([0.5; 3]), ..on(r) };
+    assert_eq!(store.lay_film_light(&p[1], &again, "Pick the Clear Film", pick), 1, "its photo alone, the library elsewhere");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_photo_joining_a_roll_takes_its_clear_film_only_when_read_alike() {
+    let donor = PipelineSettings { clear_film: Some([0.4, 0.2, 0.1]), ..on(Id::new()) };
+    let otherwise = PipelineSettings { camera_channels: true, ..PipelineSettings::default() };
+    let (mut store, dir, p) = frames("clear-film-join", vec![("a.tif", donor), ("b.tif", otherwise), ("c.tif", PipelineSettings::default())]);
+    store.join_roll(&p[1..]);
+    assert_eq!(read(&p[1]).clear_film, None);
+    // Twin: a photo read as the roll takes it.
+    assert_eq!(read(&p[2]).clear_film, Some([0.4, 0.2, 0.1]));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_encoding_set_on_a_roll_carries_the_clear_film_read_on_it_and_drops_one_read_on_the_last() {
+    let (r, old, new) = (Id::new(), Some([0.4, 0.2, 0.1]), Some([0.8, 0.6, 0.5]));
+    let picked = PipelineSettings { clear_film: old, scratches: vec![scratched(on(r).film_reading())], ..on(r) };
+    let linear = PipelineSettings { source_encoding: Some(oni_settings::SourceEncoding::Linear), ..picked.clone() };
+    for film in [new, None] {
+        let (mut store, dir, p) = frames("clear-film-encoding", vec![("a.tif", picked.clone()), ("b.tif", picked.clone()), ("c.tif", on(r))]);
+        store.hold();
+        store.apply(Command::Write(Box::new(PipelineSettings { clear_film: None, ..linear.clone() })));
+        assert!(store.reading_under_way());
+        store.apply(Command::Write(Box::new(PipelineSettings { clear_film: film, ..linear.clone() })));
+        store.release();
+        assert!(!store.reading_under_way());
+        let laid = read(&p[1]);
+        assert_eq!((laid.source_encoding, laid.clear_film), (linear.source_encoding, film));
+        assert_eq!(laid.scratches[0].base, film.unwrap_or([0.9; 3]), "its repair on the film as it reads now, else as it was");
+        // Twin: a frame holding no clear film takes the encoding alone.
+        assert_eq!((read(&p[2]).source_encoding, read(&p[2]).clear_film), (linear.source_encoding, None));
+        store.undo();
+        assert_eq!([store.settings().clone(), read(&p[1])], [picked.clone(), picked.clone()], "one step");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

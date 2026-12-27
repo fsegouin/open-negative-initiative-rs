@@ -203,12 +203,14 @@ impl Ctl {
                 !stop.load(Ordering::Relaxed)
             };
             let fetched = adobe_dng::fetch(&folder, &going);
-            with_shell(move |c| c.dng_fetched(fetched));
+            with_shell(move |c| c.dng_fetched(stop, fetched));
         });
     }
 
-    fn dng_fetched(self: &Rc<Self>, fetched: Result<PathBuf, String>) {
-        let Some(stop) = JOB.with(|j| j.borrow().as_ref().map(|job| job.stop.clone())) else { return };
+    fn dng_fetched(self: &Rc<Self>, stop: Arc<AtomicBool>, fetched: Result<PathBuf, String>) {
+        if !Ctl::dng_running(&stop) {
+            return;
+        }
         let installer = match fetched {
             Ok(installer) => installer,
             Err(e) if e.is_empty() => return,
@@ -256,22 +258,25 @@ impl Ctl {
                 !stop.load(Ordering::Relaxed)
             };
             let converted = if raws.is_empty() { Ok(Vec::new()) } else { adobe_dng::convert(&program, &raws, &going) };
-            with_shell(move |c| c.dng_converted(converted));
+            with_shell(move |c| c.dng_converted(&stop, converted));
         });
     }
 
-    fn dng_converted(self: &Rc<Self>, converted: Result<Vec<PathBuf>, String>) {
+    /// The job's DNGs, or why there are none; a job closed meanwhile lands nothing.
+    fn dng_converted(self: &Rc<Self>, stop: &Arc<AtomicBool>, converted: Result<Vec<PathBuf>, String>) {
+        if !Ctl::dng_running(stop) {
+            return;
+        }
         let converted = match converted {
             Ok(converted) => converted,
             Err(e) => return self.dng_failed(&e),
         };
         let count = converted.len();
-        let present = JOB.with(|j| {
-            j.borrow_mut().as_mut().map(|job| job.converted = converted).is_some()
+        JOB.with(|j| {
+            if let Some(job) = j.borrow_mut().as_mut() {
+                job.converted = converted;
+            }
         });
-        if !present {
-            return;
-        }
         if count == 0 {
             return self.dng_failed(tr("The folder holds no High Efficiency NEF file left to convert."));
         }

@@ -17,13 +17,16 @@ const MASK_SIDE: usize = 3072;
 pub(in crate::app) struct Read {
     path: String,
     corrections: Vec<Id>,
+    scratches: Vec<Id>,
     geometry: Geometry,
     limits: Limits,
 }
 
 impl Read {
     fn of(path: &str, settings: &PipelineSettings) -> Read {
-        Read { path: path.to_string(), corrections: settings.corrections.iter().map(|c| c.id).collect(), geometry: settings.geometry, limits: Limits::of(settings) }
+        let corrections = settings.corrections.iter().map(|c| c.id).collect();
+        let scratches = settings.scratches.iter().map(|s| s.id).collect();
+        Read { path: path.to_string(), corrections, scratches, geometry: settings.geometry, limits: Limits::of(settings) }
     }
 }
 
@@ -382,5 +385,9 @@ mod tests {
         assert!(Read::of("b", &s) != read, "another frame");
         s.corrections.push(Correction::new(vec![oni_settings::cg::Point::new(0.5, 0.5)]));
         assert!(Read::of("a", &s) != read, "a stroke painted since");
+        let painted = Read::of("a", &s);
+        let line = [0.1, 0.9].map(|x| oni_settings::cg::Point::new(x, 0.5)).to_vec();
+        s.scratches.push(oni_settings::frame::Scratch::new(line, [0.4; 3]));
+        assert!(Read::of("a", &s) != painted, "a scratch repaired since");
     }
 }

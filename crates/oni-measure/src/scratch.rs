@@ -119,9 +119,8 @@ fn between(middles: &[usize], values: &[f64], x: usize) -> f64 {
     values[next - 1] + (values[next] - values[next - 1]) * (x - a) as f64 / (b - a) as f64
 }
 
-/// `band` with the scratch along `path` (its row in each column) taken away, on film whose bare base reads `base`.
-/// `open` tells the ends, first and last, that lie within the film, where it fades out. None when the path leaves the
-/// band or too little of it lies on silver to be measured.
+/// `band` less the scratch along `path` (its row in each column), on a bare base reading `base`; `open` marks the ends
+/// within the film, where it fades out. None when the path leaves the band or too little lies on silver to measure.
 pub fn repaired(band: &Band, path: &[f64], base: f64, open: [bool; 2]) -> Option<Vec<f64>> {
     repaired_above(band, path, base, open, SILVER)
 }

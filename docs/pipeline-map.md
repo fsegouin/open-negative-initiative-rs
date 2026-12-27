@@ -460,7 +460,7 @@ flowchart TD
   S["PipelineSettings, three families<br/>oni-settings/src/settings.rs"]
   LOOK["look_settings::FIELDS, 20: balanceFilters, white, print, density, curves, mixer, saturation, vignette, secretSauce, paperCorrection, chroma, texture, sharpen, scanner, scannerFinish, scannerMachine, grain, halation, pictureLevels, lensCorrection<br/>settings.rs:302"]
   ROLL["roll_settings::FIELD_NAMES, 15: mode, invertedSource, blackAndWhite, virtualFilm, sourceEncoding, flatField, gains, densityCeiling, levels, decompression, separation, balanceStrength<br/>settings/roll_settings.rs:30"]
-  OWN["FRAME_FIELDS, 17: film, geometry, corrections, rollReference, captureStops, face, shotWhite...<br/>settings.rs:325"]
+  OWN["Frame fields, 18: film, geometry, corrections, scratches, clearFilm, rollReference, captureStops, face, shotWhite...<br/>fields.rs"]
   PASTE["Copy / Paste: the look, optionally fewer rows<br/>oni-core/src/store/paste.rs"]
   APPLY["Apply Settings to Roll: the look on the roll"]
   RG["Roll gesture: a Roll tab edit reaches every frame of the roll"]

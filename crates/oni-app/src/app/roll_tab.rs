@@ -92,7 +92,6 @@ pub fn channels_rest(s: &PipelineSettings) -> bool {
     PipelineSettings::rests_in_channels(s.mode, s.decoded_from_mosaic)
 }
 
-/// The Film block's tab for a photo: its stock's place.
 /// The photo shot on `stock`: the one it stands on kept, another placed on its own reference and effects, as Prepare the
 /// Roll places a roll's; a photo shot on no film left as it is.
 pub fn picked_film(s: &PipelineSettings, stock: VirtualStock) -> PipelineSettings {
@@ -108,15 +107,15 @@ impl Ctl {
         let p = me.clone();
         panel.on_encoding_picked(move |i| {
             if let Some(&encoding) = usize::try_from(i).ok().and_then(|i| ENCODINGS.get(i)) {
-                p.write_settings(|s| s.source_encoding = (encoding != SourceEncoding::Srgb).then_some(encoding));
+                p.read_otherwise(|s| s.source_encoding = (encoding != SourceEncoding::Srgb).then_some(encoding));
             }
         });
         let p = me.clone();
-        panel.on_encoding_reset(move || p.write_settings(|s| s.source_encoding = None));
+        panel.on_encoding_reset(move || p.read_otherwise(|s| s.source_encoding = None));
         let p = me.clone();
-        panel.on_camera_matrix_toggled(move |on| p.write_settings(|s| s.camera_channels = !on));
+        panel.on_camera_matrix_toggled(move |on| p.read_otherwise(|s| s.camera_channels = !on));
         let p = me.clone();
-        panel.on_camera_matrix_reset(move || p.write_settings(|s| s.camera_channels = channels_rest(s)));
+        panel.on_camera_matrix_reset(move || p.read_otherwise(|s| s.camera_channels = channels_rest(s)));
         let p = me.clone();
         panel.on_flat_field_toggled(move |on| p.write_settings(|s| s.flat_field = toggled(&s.flat_field, on)));
         let p = me.clone();

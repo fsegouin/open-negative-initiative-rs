@@ -125,12 +125,12 @@ pub(crate) fn frames_since(drawn: &[(Instant, Duration)], since: Instant) -> Str
     )
 }
 
-/// Every dust patch of the open frame made: a bench times the frame healed, never its healing.
+/// Every patch of the open frame made, scratches' and dust's: a bench times the frame healed, never its healing.
 pub(crate) fn healed(ctl: &Ctl) -> bool {
     let s = ctl.state.borrow();
     let caches = crate::patches::caches();
     let settings = s.store().settings();
-    !s.healing() && settings.corrections.iter().all(|c| c.stroke.is_empty() || crate::patches::made(&caches, settings, c))
+    !s.healing() && settings.repairs().all(|c| c.stroke.is_empty() || crate::patches::made(&caches, settings, &c))
 }
 
 /// `ONI_BENCH_FIELD` names the dragged parameter by its Slint stem (`density-ceiling`); Exposure else.

@@ -124,3 +124,19 @@ fn a_version_kept_in_black_and_white_leaves_its_paper_off_a_photo_since_in_colou
     // Twin: the photo still in black and white prints on it.
     assert_eq!(version_on(&kept, &rest(ConversionMode::Monochrome)).print_paper, grade);
 }
+
+#[test]
+fn a_reset_or_a_paste_that_reads_the_file_otherwise_drops_the_clear_film_picked_on_the_old_reading() {
+    let film = Some([0.4, 0.3, 0.2]);
+    let rest = PipelineSettings { clear_film: film, ..PipelineSettings::rest(ConversionMode::Negative, true) };
+    let through_matrix = PipelineSettings { camera_channels: !rest.camera_channels, ..rest.clone() };
+    assert_eq!(imported(&through_matrix).clear_film, None);
+    // Twin: a reset that changes no reading keeps the pick.
+    assert_eq!(imported(&rest).clear_film, film);
+    let photo = PipelineSettings { clear_film: film, ..PipelineSettings::default() };
+    let linear = PipelineSettings { source_encoding: Some(oni_settings::SourceEncoding::Linear), ..PipelineSettings::default() };
+    let rows = BTreeSet::from(["sourceEncoding".to_string()]);
+    assert_eq!(apply(&rows, &linear, &photo).clear_film, None);
+    // Twin: the same encoding pasted keeps it.
+    assert_eq!(apply(&rows, &PipelineSettings::default(), &photo).clear_film, film);
+}

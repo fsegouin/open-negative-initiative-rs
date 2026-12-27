@@ -217,6 +217,8 @@ export component Button inherits Rectangle {
     // A worded key's help says what its word leaves out, as the sides a mirror swaps.
     accessible-description: root.worded ? root.help : "";
     accessible-enabled: root.live;
+    // Told only while lit: a key that never lights is no toggle.
+    accessible-checkable: root.on;
     accessible-checked: root.on;
     accessible-expandable: root.expandable;
     accessible-expanded: root.expanded;

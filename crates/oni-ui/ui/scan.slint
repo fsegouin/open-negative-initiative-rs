@@ -248,6 +248,8 @@ component Review inherits VerticalLayout {
                     width: (frame.last - frame.first) * film.width;
                     height: (frame.bottom - frame.top) * film.height;
                     accessible-role: button;
+                    accessible-item-selectable: true;
+                    accessible-item-selected: i == Scanning.selected;
                     accessible-label: @tr("Frame {}", i + 1);
                     accessible-description: frame.taken ? "" : @tr("{} skipped", i + 1);
                     accessible-action-default => { Scanning.frame-selected(i); }

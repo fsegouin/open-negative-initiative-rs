@@ -19,7 +19,7 @@ const PANEL: f32 = 340.0;
 
 /// Every text shown right of `left` reading `text`: where the layout put it, and the width its words
 /// want on one line, which a title shows whole only when laid at least as wide.
-fn titles(window: &impl ComponentHandle, text: &str, left: f32) -> Vec<(Placed, f32)> {
+pub(crate) fn titles(window: &impl ComponentHandle, text: &str, left: f32) -> Vec<(Placed, f32)> {
     let inner = i_slint_core::window::WindowInner::from_pub(window.window());
     let adapter = inner.window_adapter();
     let mut found = Vec::new();
@@ -38,7 +38,7 @@ fn titles(window: &impl ComponentHandle, text: &str, left: f32) -> Vec<(Placed, 
 }
 
 /// Whether the title is laid as wide as its words want, half a point of rounding aside.
-fn whole((laid, wanted): (Placed, f32)) -> bool {
+pub(crate) fn whole((laid, wanted): (Placed, f32)) -> bool {
     laid.width + 0.5 >= wanted
 }
 

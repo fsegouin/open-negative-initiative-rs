@@ -106,6 +106,12 @@ pub(crate) fn a_strip_is_looked_over_then_scanned_into_a_roll_its_next_strips_jo
     common::click(rig, w, key.middle());
     rig.until("the scanner found", limit, || s.get_scanners().row_count() == 1 && !s.get_looking());
     assert!(s.get_shown() && s.get_stage() == ScanStage::Setup);
+    // The formats follow the language picked, a format named in words with them; twin: English reads so.
+    let format = |i: usize| s.get_formats().row_data(i).expect("a format");
+    let english = [format(0), format(2)];
+    common::speak(w, oni_i18n::Language::French);
+    assert!(format(0) != english[0] && format(2) != english[1], "{} {}", format(0), format(2));
+    common::speak(w, oni_i18n::Language::English);
     assert!(s.get_remove_dust() && s.get_cleans(), "infrared cleans colour film at rest");
     s.invoke_film_picked(1);
     assert!(!s.get_cleans(), "silver stops infrared");
@@ -198,6 +204,12 @@ pub(crate) fn a_strip_is_looked_over_then_scanned_into_a_roll_its_next_strips_jo
     assert!(within(&commit) && !within(&common::Placed { x: commit.x + 2.0, ..commit }));
     // A frame is large enough to place by eye, the one pressed in the middle of the film.
     assert_eq!(s.get_selected(), 1);
+    // The frame selected says so to assistive tools; twin: its neighbour does not.
+    let selected = |name: &str| {
+        let mut frames = i_slint_backend_testing::ElementHandle::find_by_accessible_label(w, name);
+        frames.find(|e| e.accessible_role() == Some(AccessibleRole::Button)).and_then(|e| e.accessible_item_selected())
+    };
+    assert_eq!((selected("Frame 2"), selected("Frame 1")), (Some(true), Some(false)));
     let (film, second) = (common::the(w, AccessibleRole::List, "Frames"), common::the(w, AccessibleRole::Button, "Frame 2"));
     assert!(second.width >= 400.0 && second.height >= 60.0, "{second:?}");
     assert!((second.middle().0 - film.middle().0).abs() < 2.0, "{second:?} {film:?}");

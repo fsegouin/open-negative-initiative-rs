@@ -52,19 +52,19 @@ Each parameter is listed by hand in each of these places. The redesign would mak
 
 | List | Where | Entries | Drives |
 |---|---|---|---|
-| Sidecar field table | `crates/oni-settings/src/fields.rs` (`fields!`) | 44 top-level fields: Roll 11, Look 18, Frame 15 | families, Paste, Apply to Roll |
+| Sidecar field table | `crates/oni-settings/src/fields.rs` (`fields!`) | 46 top-level fields: Roll 11, Look 17, Frame 18 | families, Paste, Apply to Roll |
 | Settings structs | `crates/oni-settings/src/`: `settings.rs`, `blocks.rs`, `blocks/grain.rs`, `tone.rs`, `tone/read.rs`, `levels.rs`, `curves.rs`, `spectrogram.rs`, `frame.rs`, `lens.rs`, `virtual_film.rs`, `axis.rs`, `effect_levels.rs` | not counted | storage, ranges, rests, notches, tolerant reading |
 | App slider fields | `crates/oni-app/src/fields.rs`, plus `fields/{readout,knob,names,block}.rs` | 59 fields, 13 reset blocks | label, range, bend, readout, axis, inverted, rest, notches, Slint stem, block |
 | Knobs | `crates/oni-core/src/knob.rs`, `knob/gains.rs` | one per app field, plus `Level(channel, handle)` and `Filtration(c)` | get, set and range used by commands |
 | Commands | `crates/oni-core/src/command.rs` | 9 kinds: `Set`, `Step`, `Write`, `Mode`, `Each`, `Reset`, `Walk`, `Undo`, `Redo` | undo history, phone, agents |
 | Preset rows | `crates/oni-core/src/parameters.rs` | 26 rows | presets, Copy and Paste carry |
 | Preset blocks | `crates/oni-core/src/preset_parameters.rs` | 4 blocks: Settings, Colour, Details, Film Effects; plus a White Balance choice (None, Manual, Automatic) | the preset sheet |
-| Fields no preset carries | `crates/oni-core/src/parameters/excluded.rs` | 18 | none |
+| Fields no preset carries | `crates/oni-core/src/parameters/excluded.rs` | 20 | none |
 | Roll-shared fields | `crates/oni-settings/src/settings/roll_settings.rs` | 8 | roll propagation |
 | Phone panel | `crates/oni-link/src/panel.rs` (`Param`), mapped in `crates/oni-app/src/app/phone_link/panel.rs` | 29 entries, 27 of them mapped | phone remote |
 | Slint store | `crates/oni-ui/ui/store.slint`, `parts.slint` | per field `-fraction`, `-readout`, `-value`; 13 `-modified` flags; `rests`, `beyond`, `marks`, `notches` arrays | panel binding |
 | Editors | `crates/oni-app/src/editors/` | Curves, Levels, Colour Mixer, Saturation Curve | plots and their own resets |
-| Preferences | `crates/oni-app/src/preferences.rs` | 15 keys | defaults and display choices |
+| Preferences | `crates/oni-app/src/preferences.rs` | 17 keys | defaults and display choices |
 
 ## 1. Render chain
 
@@ -79,7 +79,7 @@ There are two pipes, and `Pipeline::image` (`crates/oni-pipeline/src/chain.rs`) 
 |---|---|---|---|---|---|
 | 1 | Decode | all | LibRaw at half size, or the whole decode when Settings, De-dust, Details or export ask for it; other files through the image reader. Gives camera channels or the camera matrix and the working primaries (`Reading::of`). | `sourceEncoding`, `cameraChannels`, `primariesConverted`, `decodedFromMosaic`, `rgbPasses`, `passOf`; preference `fullDecode` | decode |
 | 2 | Input reduction | all | Lanczos down to the request's scale | none | spatial |
-| 3 | Dust patches | all | Heals each stroke on the decoded scan, before the crop and before exposure (`healing::Healing::laid`; kernels stroke_mask, gaussian, blend_with_mask) | `corrections[].id`, `.stroke`, `.radius` | spatial |
+| 3 | Scratches' repairs, then dust patches | all | Heals each scratch, then each stroke, on the decoded scan, before the crop and before exposure (`healing::Healing::laid`; kernels stroke_mask, gaussian, blend_with_mask) | `scratches[].path`, `.base`; `corrections[].id`, `.stroke`, `.radius` | spatial |
 | 4 | Optical vignetting | digital | Lens fall-off correction (`stages::optical_vignette`) | `lensCorrection.vignetting` | pixel |
 | 5 | Capture exposure | film | Takes away the capture's exposure | `captureStops` | pixel |
 | 6 | Flat-field | film | Evens out the backlight with a mask, with its strength and colour | `flatField.mask`, `.custom`, `.amount`, `.temperature`, `.tint` | pixel |
@@ -404,6 +404,14 @@ More on the Roll tab:
 | Brush size | preference `correctionBrushRadius` | Continuous slider | 4 to 120 (`Correction::RANGE`) | 12 (`Correction::DEFAULT`) | Outside | none | Becomes each new stroke's `radius` |
 | Brush strokes on the canvas; correction tiles, each with a remove key | `corrections[]` (`id`, `stroke`, `radius`, `gesture`) | Canvas tool, brush variant | none | none | Frame | 3 | Laid on the scan before the crop; no framing moves them. Excluded from presets. |
 
+### 2.5.1 Scratches tool (`panel/scratches_tab.slint`)
+
+| Label | Path | Typology | Range | Rest | Family | Stage | Notes |
+|---|---|---|---|---|---|---|---|
+| PICK CLEAR FILM | `clearFilm` | Pipette | none | none | Frame | none | Asked on a roll with no film base; laid on the roll's frames read alike. Moves no pixel. Excluded from presets. |
+| Sensitivity | preference `scratchSensitivity` | Continuous slider | 0 to 1 | 0.5 | Outside | none | Tells whether the line followed shows |
+| REPAIR; repair rows, each with a remove key | `scratches[]` (`id`, `path`, `base`, `reading`) | Canvas tool | none | none | Frame | 3 | Laid on the scan under the dust. `reading` names the reading of the file `base` was measured on. Excluded from presets. |
+
 ### 2.6 Prepare the Roll (`prepare.slint`, `prepare_state.slint`; draft kept in `.oni-prepare.json`, `crates/oni-settings/src/prepare.rs`)
 
 The film step sits in the gallery column; the window step follows in the editor.
@@ -438,7 +446,8 @@ The film step sits in the gallery column; the window step follows in the editor.
 |---|---|---|
 | Bar and gallery | medal (`label`), trash (`trashedAt`), versions (`versions[]`: name, kept at, settings) | `Document` |
 | Info sidebar | Camera Body, Lens, Shot Date, Film Stock, ISO, Artist, Copyright, Description | the roll marker `.oni-roll.json` (`Film`: name, stock, shot date, camera body, lens) and `exifLine` |
-| Export | Format, Size, Pixels, Quality, Bit depth, Colour space or Profile, Compression ZIP, "Brighter on HDR screens", Paper Profiles, Presets | export state, outside the sidecar |
+| Export | Format, Size, Pixels, Quality, Bit depth, Colour space or Profile, Compression ZIP, One grey channel (`greyscale`), "Brighter on HDR screens", Paper Profiles, Presets | export state, outside the sidecar |
+| Zones on the canvas | on, off (off at first) | preference `zoneSystem` |
 | Copy and Paste | what a copy carries (`copyCarries`) | preference |
 
 ### 2.9 Automatic values, shown and editable
@@ -683,14 +692,14 @@ A schema must express rules for ranges, rests, notches, readouts, visibility and
 
 ## 5. Counts
 
-- **Sidecar fields**: 44 top-level (Roll 11, Look 18, Frame 15). 28 of them have a control; 16 have none.
+- **Sidecar fields**: 46 top-level (Roll 11, Look 17, Frame 18). 30 of them have a control; 16 have none.
 - **Leaf values with a control**: 121 in the sidecar, plus 10 outside it (capture, pass order, pass offset, picker size, brush size, dust sensitivity, AWB default, AWP default, filtration display, full decode). That makes 131 conversion parameters.
 - **App preferences outside the conversion**: 7 (language, appearance, key clicks, sharing invite, keep zoom, whole roll after Prepare, gamut warning).
 - **Controls**:
   - 59 app slider fields.
   - 4 editors: Curves (5 channels), Levels (3 × 5 grips), Colour Mixer (8 × 3 sliders), Saturation Curve (5 points).
   - 13 reset blocks.
-  - 26 preset rows, 4 preset blocks, 18 excluded fields.
+  - 26 preset rows, 4 preset blocks, 20 excluded fields.
   - 8 roll-shared fields.
   - 29 phone parameters (27 mapped).
 

@@ -34,7 +34,22 @@ pub fn refused_name(name: &str) -> bool {
     name.starts_with('.') || name.to_ascii_lowercase().ends_with(".json")
 }
 
-/// A file being received. Dropped before `finish`, it deletes itself, so a failed upload leaves nothing.
+const PART: (&str, &str) = (".oni-", ".part");
+
+/// Every part file in `dir` no transfer holds, in this process or another, removed: one cut short by the app's end
+/// leaves its own, and its lock goes with it.
+pub(crate) fn reclaimed(dir: &Path) {
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let name = entry.file_name();
+        let ours = name.to_str().is_some_and(|n| n.starts_with(PART.0) && n.ends_with(PART.1));
+        let part = entry.path();
+        if ours && std::fs::File::open(&part).is_ok_and(|file| file.try_lock().is_ok()) {
+            let _ = std::fs::remove_file(&part);
+        }
+    }
+}
+
+/// A file being received, locked until it is named. Dropped before `finish`, it deletes itself, so a failed upload leaves nothing.
 pub(crate) struct PartFile {
     path: PathBuf,
     writer: Option<BufWriter<tokio::fs::File>>,
@@ -44,8 +59,11 @@ pub(crate) struct PartFile {
 
 impl PartFile {
     pub(crate) async fn create(dir: &Path) -> io::Result<Self> {
-        let path = dir.join(format!(".oni-{}.part", crate::random_id()));
-        let file = tokio::fs::OpenOptions::new().write(true).create_new(true).open(&path).await?;
+        let path = dir.join(format!("{}{}{}", PART.0, crate::random_id(), PART.1));
+        let file = tokio::fs::OpenOptions::new().write(true).create_new(true).open(&path).await?.into_std().await;
+        // A disk that holds no lock receives all the same: a sweep there takes no lock either, and leaves every part.
+        let _ = file.try_lock();
+        let file = tokio::fs::File::from_std(file);
         Ok(Self { path, writer: Some(BufWriter::with_capacity(WRITE_BUFFER, file)), hasher: Sha256::new(), written: 0 })
     }
 
@@ -65,15 +83,20 @@ impl PartFile {
 
     /// Moves the sealed file to `dir/name`, or `name (n)` when taken; `lock` serialises the free-name check.
     pub(crate) async fn finish(mut self, dir: &Path, name: &str, lock: Arc<Mutex<()>>) -> io::Result<PathBuf> {
-        drop(self.writer.take());
+        let held = match self.writer.take() {
+            Some(writer) => Some(writer.into_inner().into_std().await),
+            None => None,
+        };
         let part = std::mem::take(&mut self.path);
         let (dir, name) = (dir.to_path_buf(), name.to_string());
         tokio::task::spawn_blocking(move || {
             let _guard = lock.lock().unwrap_or_else(|e| e.into_inner());
             let target = free_path(&dir, &name);
-            std::fs::rename(&part, &target).map(|_| target).inspect_err(|_| {
+            let named = std::fs::rename(&part, &target).map(|_| target).inspect_err(|_| {
                 let _ = std::fs::remove_file(&part);
-            })
+            });
+            drop(held);
+            named
         })
         .await
         .map_err(io::Error::other)?
@@ -145,5 +168,22 @@ mod tests {
         assert_eq!(free_path(dir.path(), "a.dng"), dir.path().join("a (2).dng"));
         std::fs::write(dir.path().join(".rc"), b"").unwrap();
         assert_eq!(free_path(dir.path(), ".rc"), dir.path().join(".rc (1)"));
+    }
+
+    #[tokio::test]
+    async fn a_part_received_is_held_from_a_sweep_until_it_is_named() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut part = PartFile::create(dir.path()).await.unwrap();
+        part.write(b"photo").await.unwrap();
+        reclaimed(dir.path());
+        assert!(part.path.exists());
+        part.seal().await.unwrap();
+        let named = part.finish(dir.path(), "a.dng", Arc::default()).await.unwrap();
+        assert_eq!(std::fs::read(&named).unwrap(), b"photo");
+        // Twin: the same part with no transfer holding it goes.
+        let dead = dir.path().join(".oni-dead.part");
+        std::fs::write(&dead, b"").unwrap();
+        reclaimed(dir.path());
+        assert!(!dead.exists() && named.exists());
     }
 }

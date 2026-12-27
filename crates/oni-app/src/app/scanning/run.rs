@@ -133,7 +133,7 @@ impl Ctl {
     }
 
     pub(super) fn scan_review(&self, stop: &Arc<AtomicBool>, strip: Strip) {
-        let Some(w) = self.window().filter(|_| running(stop)) else { return };
+        let Some(w) = self.window().filter(|_| running(stop) && !stop.load(Ordering::Relaxed)) else { return };
         let s = w.global::<Scanning>();
         let (preview, columns, rows) = match &strip.preview {
             Some(p) => {

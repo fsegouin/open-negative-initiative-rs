@@ -1,7 +1,5 @@
-//! Every paper as its file bakes it (`scripts/paper-looks.py`), nothing solved in the app: the print lays the bare film on
-//! pure black and the window's white on pure white whatever the frame; a colour data sheet's look lays the window on its
-//! useful range, the bare film at 0.9 Dmax of its neutral and the white at its D-min and 0.04 (a black and white paper's
-//! grades are `silver_papers`'); its filtration holds a neutral ramp nearer neutral than none. Each verdict has a twin.
+//! Every paper as `scripts/paper-looks.py` bakes it: bare film on black, the window's white on white, a colour sheet on
+//! its useful range (grades: `silver_papers`), its filtration holding a neutral ramp. Each verdict has a twin.
 
 use oni_pipeline::conversion;
 use oni_pipeline::paper;

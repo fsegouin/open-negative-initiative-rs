@@ -11,6 +11,13 @@ pub fn light(s: &PipelineSettings) -> Option<[f32; 3]> {
     scanned(s).then(|| of_roll(s).or(s.clear_film)).flatten().filter(lit)
 }
 
+/// The light bare film gave on the reading `s` takes: a scratch's measured there, else `light`, as a roll's base may have
+/// been picked on another encoding.
+pub fn known(s: &PipelineSettings) -> Option<[f32; 3]> {
+    let now = Some(s.film_reading());
+    s.scratches.iter().find(|one| one.reading == now).map(|one| one.base).filter(lit).or_else(|| light(s))
+}
+
 /// Whether a frame's scratches ask for a clear film of their own, its roll having no film base to measure them against.
 pub fn apart(s: &PipelineSettings) -> bool {
     scanned(s) && of_roll(s).is_none()
@@ -34,20 +41,36 @@ pub fn reread(mut s: PipelineSettings, film: Option<[f32; 3]>) -> PipelineSettin
     if s.clear_film.is_some() {
         s.clear_film = s.clear_film_from(&PipelineSettings { clear_film: film, capture_stops: 0.0, ..PipelineSettings::default() });
     }
-    if let Some(base) = light(&s) {
-        s.scratches.iter_mut().for_each(|one| one.base = base);
+    measured(s)
+}
+
+/// `s`, each scratch measured on another reading of its file on the light its film gives now, its own where none is known.
+pub fn measured(s: PipelineSettings) -> PipelineSettings {
+    match light(&s) {
+        Some(film) => s.measured_on(film),
+        None => s,
     }
-    s
+}
+
+/// `s` once bare film reads as `film` holds it on the reading both take: its clear film where its roll gives it none, a
+/// hand's own kept, and its scratches of another reading moved onto it.
+pub fn followed(s: &PipelineSettings, film: [f32; 3]) -> PipelineSettings {
+    let mut s = s.clone();
+    if apart(&s) {
+        s.clear_film = s.clear_film.or(Some(film));
+    }
+    s.measured_on(film)
 }
 
 fn scanned(s: &PipelineSettings) -> bool {
     !s.mode.is_digital() && s.mode.invert_flag() > 0.5
 }
 
-/// The roll's picked base, read back through its gains and this frame's capture.
+/// The roll's picked base, read back through its gains and this frame's capture; none where the frame reads its RAW
+/// through a matrix the roll was not measured through, or the other way round, as its film gives another light there.
 fn of_roll(s: &PipelineSettings) -> Option<[f32; 3]> {
     let reference = s.roll_reference.as_ref()?;
-    let base = reference.base.filter(|_| !reference.awaiting_base)?;
+    let base = reference.base.filter(|_| !reference.awaiting_base && reference.camera_channels == s.camera_channels)?;
     Some(decoded(s, base, reference.stops))
 }
 
@@ -71,7 +94,7 @@ mod tests {
 
     fn frame() -> PipelineSettings {
         let black = [0.19, 0.23, 0.31];
-        let roll = RollReference { id: Id::new(), stops: [0.4, 0.0, -0.3], black, white: [0.53, 0.58, 0.67], base: Some(black), median: None, awaiting_base: false, camera_channels: false };
+        let roll = RollReference { id: Id::new(), stops: [0.4, 0.0, -0.3], black, white: [0.53, 0.58, 0.67], base: Some(black), median: None, awaiting_base: false, camera_channels: true };
         PipelineSettings { roll_reference: Some(roll), capture_stops: 0.6, ..PipelineSettings::rest(ConversionMode::Negative, true) }
     }
 
@@ -101,6 +124,7 @@ mod tests {
         assert!(with(&|s| s.roll_reference.as_mut().unwrap().base = None).is_none(), "its base skipped");
         assert!(with(&|s| s.roll_reference.as_mut().unwrap().awaiting_base = true).is_none());
         assert!(with(&|s| s.mode = ConversionMode::Positive).is_none() && with(&|s| s.mode = ConversionMode::Digital).is_none());
+        assert!(with(&|s| s.camera_channels = false).is_none(), "read through a matrix its roll was not measured through");
         // Twin: the same frame as it stands has one.
         assert!(with(&|_| ()).is_some());
     }
@@ -160,5 +184,26 @@ mod tests {
         let lost = reread(skipped, None);
         assert_eq!((lost.clear_film, lost.scratches[0].base), (None, old));
         assert_eq!(reread(frame(), Some([0.1, 0.2, 0.3])).clear_film, None);
+    }
+    #[test]
+    fn only_a_scratch_measured_on_another_reading_follows_the_film_and_a_hands_clear_film_is_kept() {
+        let (old, film, mine) = ([0.2, 0.3, 0.4], [0.5, 0.4, 0.3], [0.45, 0.35, 0.25]);
+        let mut s = frame();
+        s.roll_reference.as_mut().unwrap().base = None;
+        let on = |reading| Scratch { reading: Some(reading), ..Scratch::new(vec![Point::new(0.1, 0.5), Point::new(0.9, 0.5)], old) };
+        let here = s.film_reading();
+        s.scratches = vec![on(here), on(here ^ 1)];
+        let moved = followed(&s, film);
+        assert_eq!((moved.clear_film, moved.scratches[1].base, moved.scratches[1].reading), (Some(film), film, Some(here)));
+        assert_ne!(moved.scratches[1].id, s.scratches[1].id, "another base is another repair, its patches made again");
+        // Twin: the one measured on this reading stands as its Repair left it.
+        assert_eq!(moved.scratches[0], s.scratches[0]);
+        assert_eq!(followed(&PipelineSettings { clear_film: Some(mine), ..s.clone() }, film).clear_film, Some(mine));
+        // A roll's base serves it: no clear film of its own.
+        let based = followed(&PipelineSettings { scratches: s.scratches.clone(), ..frame() }, film);
+        assert_eq!((based.clear_film, based.scratches[1].base), (None, film));
+        // With no film known, a scratch of another reading waits on it; what is known is a scratch's own base first.
+        assert_eq!(measured(s.clone()).scratches, s.scratches);
+        assert_eq!((known(&s), known(&PipelineSettings { scratches: Vec::new(), ..s })), (Some(old), None));
     }
 }

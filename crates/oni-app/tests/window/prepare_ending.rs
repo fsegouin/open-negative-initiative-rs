@@ -4,12 +4,14 @@
 use i_slint_backend_testing::AccessibleRole as Role;
 use oni_app::preferences::Preferences;
 use oni_app::{App, AppSettings, Bar, Canvas, Library, Preparing};
+use oni_i18n::{Language, tr};
 use slint::platform::Key;
 use slint::{ComponentHandle, Model};
 use std::collections::HashSet;
 use std::time::Duration;
 
 use crate::common;
+use crate::mode_header::titles;
 
 pub(crate) fn prepare_ends_on_the_first_frame_alone_and_on_the_whole_roll_once_settings_asks() {
     let root = common::Root::new("prepare-ending");
@@ -63,6 +65,23 @@ pub(crate) fn prepare_ends_on_the_first_frame_alone_and_on_the_whole_roll_once_s
     rig.settle();
     assert_eq!(hinted(), 1, "the status bar says how to edit the whole roll");
     println!("shot {}", rig.shot("prepare-ends-alone").display());
+    // In French at the smallest window, both columns shown, the hint stays, eliding beside the frame's line.
+    let usual = rig.window.size();
+    common::speak(w, Language::French);
+    rig.window.set_size(slint::PhysicalSize::new(1100, 680));
+    rig.settle();
+    println!("shot {}", rig.shot("prepare-ends-alone-fr-1100").display());
+    assert!(!app.get_library_hidden() && !app.get_panel_hidden(), "both columns shown");
+    let said = tr("Select All ({}) to edit the whole roll").replace("{}", &format!("{}A", oni_app::platform::keys(oni_app::platform::Platform::THIS).command));
+    let (word, line) = (titles(w, &said, 0.0), titles(w, &format!("{}{}", canvas.get_status(), " · ".to_owned() + tr("Settings saved")), 0.0));
+    assert_eq!((word.len(), line.len()), (1, 1), "{said}, beside {}", canvas.get_status());
+    let ((word, wanted), (line, _)) = (word[0], line[0]);
+    assert!(word.width >= wanted / 4.0 && word.x >= line.x + line.width, "the hint {word:?} beside the line {line:?}");
+    // Twin: it has no room there for all its words.
+    assert!(word.width < wanted, "{word:?} of {wanted}");
+    common::speak(w, Language::English);
+    rig.window.set_size(usual);
+    rig.settle();
     // ⌘A shows the roll together, and the hint, its work done, goes.
     rig.chord(Key::Control, "a");
     rig.until("the roll together", Duration::from_secs(30), || canvas.get_status().as_str() == "3 frames together");

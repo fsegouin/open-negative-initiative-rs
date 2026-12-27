@@ -306,3 +306,18 @@ fn a_photo_with_no_extension_moved_out_takes_a_number_and_no_dot() {
     assert_eq!(target, presets.join("Panel 2.tif"));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn a_mask_loaded_clears_what_a_write_cut_short_left() {
+    let support = scratch("flat-fields-leftover");
+    std::fs::create_dir_all(folder(&support)).unwrap();
+    let (source, left) = (support.join("panel.tiff"), folder(&support).join(".oni-0123456789abcdef-0.tmp"));
+    std::fs::write(&source, b"a panel").unwrap();
+    std::fs::write(&left, b"cut").unwrap();
+    written(&support, "other", &[0.5; 4], 1, 1);
+    load(&support, &source, |_| Some(ramp())).expect("the panel loads");
+    assert!(!left.exists());
+    // Twin: another mask stays.
+    assert!(file(&support, "other").exists());
+    let _ = std::fs::remove_dir_all(&support);
+}

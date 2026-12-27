@@ -206,8 +206,10 @@ export component LcdReadout inherits Rectangle {
 export component StatusBar inherits Rectangle {
     in property <string> text;
     in property <string> seal;
-    // Idle, a quieter word at the row's far end on what to do next; empty for none.
+    // Idle, a quieter word at the row's far end, as what to do next, eliding beside the line; empty for none.
     in property <string> hint;
+    // The hint says nothing once cut, as a line ending on its dates: laid whole, or not at all.
+    in property <bool> hint-whole-only;
     in property <bool> busy;
     in property <string> count;
     // Below zero the work cannot be counted: the progress sweeps.
@@ -217,8 +219,13 @@ export component StatusBar inherits Rectangle {
     in property <bool> key-enabled: true;
     callback key-clicked();
     height: StatusStyle.height;
+    // What the row leaves the hint once its line keeps its least width.
+    property <length> hint-room: root.width - row.min-width - Space.s;
+    property <bool> hinted: !root.busy && root.hint != "" && root.hint-room >= (root.hint-whole-only ? hint.preferred-width : 1px);
     // The line starts the card's content inset in, after its owner's medals when they lead the row.
-    HorizontalLayout {
+    row := HorizontalLayout {
+        x: 0;
+        width: root.width - (root.hinted ? hint.width + Space.s : 0px);
         padding-left: StatusStyle.inset;
         spacing: Space.s;
         if root.busy: Label { text: root.text; role: TextRole.value; tone: Tone.secondary; vertical-alignment: center; overflow: elide; }
@@ -242,10 +249,10 @@ export component StatusBar inherits Rectangle {
                 clicked => { root.key-clicked(); }
             }
         }
-        // As wide as its words, eliding once the row is short of room.
+        // As wide as its words, eliding once the row is short of room, never under a photo's name.
         if !root.busy: Rectangle {
             horizontal-stretch: 0;
-            min-width: 0;
+            min-width: min(line.preferred-width, 10 * Space.m);
             preferred-width: line.preferred-width;
             line := Label {
                 width: parent.width;
@@ -262,20 +269,16 @@ export component StatusBar inherits Rectangle {
             seal := Badge { tone: BadgeTone.seal; metal: Metal.holographic; text: root.seal; }
         }
         if !root.busy: Rectangle { horizontal-stretch: 1; }
-        // As wide as its words, eliding once the row is short of room.
-        if !root.busy && root.hint != "": Rectangle {
-            horizontal-stretch: 0;
-            min-width: 0;
-            preferred-width: hint.preferred-width;
-            hint := Label {
-                width: parent.width;
-                height: parent.height;
-                role: TextRole.value;
-                tone: Tone.tertiary;
-                text: root.hint;
-                overflow: elide;
-            }
-        }
+    }
+    hint := Label {
+        x: root.width - self.width;
+        width: max(0px, min(self.preferred-width, root.hint-room));
+        height: root.height;
+        visible: root.hinted;
+        role: TextRole.value;
+        tone: Tone.tertiary;
+        text: root.hint;
+        overflow: elide;
     }
 }
 
