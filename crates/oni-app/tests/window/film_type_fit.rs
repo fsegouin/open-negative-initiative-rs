@@ -1,6 +1,6 @@
 //! Film Type's four tabs on the narrowest window in every language, on the panel and on Prepare's film step in the
 //! gallery's sidebar: inside their column, each language's words, as its catalogue spells them and Inter sets them,
-//! within the track. A build reading the interface live shows English tabs, measured all the same.
+//! within the track.
 
 use i_slint_backend_testing::AccessibleRole as Role;
 use oni_app::{PanelState, PanelTab};

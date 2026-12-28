@@ -10,6 +10,7 @@ pub mod choice;
 pub mod dust;
 pub mod ffcc;
 pub mod filter_balance;
+pub mod hair;
 pub mod histogram;
 pub mod key;
 pub mod lighting;

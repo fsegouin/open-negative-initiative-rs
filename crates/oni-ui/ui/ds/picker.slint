@@ -75,6 +75,7 @@ export component Picker inherits HorizontalLayout {
         accessible-role: button;
         accessible-label: root.note != "" ? root.value + " · " + root.note : root.value;
         accessible-enabled: root.enabled;
+        accessible-action-default => { if (root.enabled) { root.drop(); } }
         // As wide as its words on a chip, eliding them once its room is short.
         preferred-width: row.preferred-width;
         if root.as-field: FieldFace { }

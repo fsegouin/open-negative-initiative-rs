@@ -59,17 +59,14 @@ pub(crate) fn negative(base: Option<[f32; 3]>) -> PipelineSettings {
     PipelineSettings { source_encoding: Some(SourceEncoding::Linear), ..oni_core::balance::written(&roll, &PipelineSettings::rest(ConversionMode::Negative, false)) }
 }
 
-/// The window in each language it reads, `again` publishing the tool's words anew; English alone on the live
-/// interface, the others judged on the app profile.
+/// The window in each language it reads, `again` publishing the tool's words anew.
 fn shots(app: &common::App, name: &str, again: impl Fn()) {
     use oni_i18n::Language::{English, French, Spanish};
     for language in [French, Spanish, English] {
         common::speak(&app.shell.window, language);
         app.rig.settle();
-        if common::placed(&app.shell.window, i_slint_backend_testing::AccessibleRole::Button, oni_i18n::tr("EXPORT")).is_empty() {
-            println!("{language:?}: the live interface reads English, judged on the app profile");
-            continue;
-        }
+        let export = common::placed(&app.shell.window, i_slint_backend_testing::AccessibleRole::Button, oni_i18n::tr("EXPORT"));
+        assert!(!export.is_empty(), "{language:?}: the interface is not translated");
         again();
         app.rig.settle();
         // Every text the Rust side laid follows the language picked: the photo's place and the library's filter.

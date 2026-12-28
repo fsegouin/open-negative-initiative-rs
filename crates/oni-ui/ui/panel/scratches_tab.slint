@@ -1,9 +1,9 @@
-// The Scratches tab: what a click found, its repair, and the scratches repaired on this photo.
+// The Scratches tab: long scratches or hairs, what a click found, its repair, and those repaired on this photo.
 import { Act } from "../act.slint";
-import { Icons, Icon, Space, Slider, Section, ButtonStyle, Label, Tone, Button, ButtonKind, ButtonGroup, ButtonSize, GroupAlign, TextRole } from "../ds/ds.slint";
+import { Icons, Icon, Space, Slider, Section, Tabs, ButtonStyle, Label, Tone, Button, ButtonKind, ButtonGroup, ButtonSize, GroupAlign, TextRole } from "../ds/ds.slint";
 import { Pane } from "parts.slint";
 
-// One repaired scratch of the open frame.
+// One repaired scratch or hair of the open frame.
 export struct ScratchRow {
     label: string,
     // Its patches are being made, or could not be.
@@ -13,6 +13,9 @@ export struct ScratchRow {
 
 export global Scratches {
     in property <string> note;
+    // What a click looks for: a long scratch, 0, or a hair, 1.
+    in property <int> kind;
+    callback kind-picked(int);
     // A line stands on the canvas, waiting for its repair.
     in property <bool> found;
     // The photo has a crop, which the tool leaves out until it is left.
@@ -92,53 +95,69 @@ component RepairedRow inherits Rectangle {
     }
 }
 
-export component ScratchesPane inherits Pane {
-    if Scratches.film-asked: Section {
-        title: @tr("Clear Film");
-        help: @tr("Scratches are measured against film that holds no picture: the border, or the gap between two frames. Every roll has some, black and white too. One pick serves the whole roll and changes how no photo looks.");
-        place: "panel/scratches_tab.slint";
-        separated: false;
-        ButtonGroup {
-            align: GroupAlign.fill;
-            Button {
-                text: @tr("PICK CLEAR FILM"); keycap: true; fills: true; latch: true; on: Scratches.film-armed;
-                help: Scratches.film-armed ? @tr("Click on clear film in the photo; Escape lets it go") : @tr("Pick the clear film on the photo, for the whole roll");
-                clicked => { Scratches.film-toggled(); }
-            }
-        }
-        Label {
-            role: TextRole.note;
-            wrap: word-wrap;
-            text: Scratches.film-armed ? @tr("Click the border or the gap between two frames. Escape lets it go.")
-                : Scratches.film-picked ? @tr("Picked for the whole roll. Picking again leaves repairs already made as they are.")
-                : @tr("Pick the border or the gap between two frames, where the film holds no picture.");
+// The clear film's pick: over the repair while it is missing, under it once made.
+component ClearFilm inherits Section {
+    title: @tr("Clear Film");
+    help: @tr("Scratches are measured against film that holds no picture: the border, or the gap between two frames. Every roll has some, black and white too. One pick serves the whole roll and changes how no photo looks.");
+    place: "panel/scratches_tab.slint";
+    separated: false;
+    ButtonGroup {
+        align: GroupAlign.fill;
+        Button {
+            text: @tr("PICK CLEAR FILM"); keycap: true; fills: true; latch: true; on: Scratches.film-armed;
+            help: Scratches.film-armed ? @tr("Click on clear film in the photo; Escape lets it go") : @tr("Pick the clear film on the photo, for the whole roll");
+            clicked => { Scratches.film-toggled(); }
         }
     }
+    Label {
+        role: TextRole.note;
+        wrap: word-wrap;
+        text: Scratches.film-armed ? @tr("Click the border or the gap between two frames. Escape lets it go.")
+            : Scratches.film-picked ? @tr("Picked for the whole roll. Picking again leaves repairs already made as they are.")
+            : @tr("Pick the border or the gap between two frames, where the film holds no picture.");
+    }
+}
+
+export component ScratchesPane inherits Pane {
+    property <bool> hair: Scratches.kind == 1;
     Section {
-        title: @tr("Long Scratches");
-        help: @tr("Click a straight scratch along or across the film: a line shows either side of it, as far as the scratch does. Raise Sensitivity to follow a fainter one. Repair takes away the light it lets through and keeps the film’s own detail and grain. Nothing changes until you repair it.");
+        title: @tr("Defect");
+        help: @tr("Pick by how the line looks on the photo, then click it. On a photo from a negative, a dark line goes in Scratch and a light one, straight or bent, in Hair, even if a scratch made it. On a slide, a dark line goes in Hair, and light ones are not repaired here.");
         place: "panel/scratches_tab.slint";
         separated: false;
-        if Scratches.uncropped: Label {
-            role: TextRole.note;
-            wrap: word-wrap;
-            text: @tr("Whole scan, without its crop. The crop returns when you leave.");
+        Tabs {
+            tabs: [@tr("Scratch"), @tr("Hair")];
+            selected: Scratches.kind;
+            picked(i) => { Scratches.kind-picked(i); }
         }
+    }
+    if Scratches.film-asked && !Scratches.film-picked: ClearFilm { }
+    Section {
+        title: root.hair ? @tr("Hairs") : @tr("Long Scratches");
+        help: root.hair ? @tr("Click a hair or a fine line, light on a photo from a negative and dark on a slide: two lines follow it, straight or bent. Where it grows faint, click further along it and they carry on to there. Raise Sensitivity to show a fainter one. Repair gives back the light it blocks and keeps the film’s own detail and grain. Nothing changes until you repair it.") : @tr("Click a straight scratch along or across the film: a line shows either side of it, as far as the scratch does. Raise Sensitivity to follow a fainter one. Repair takes away the light it lets through and keeps the film’s own detail and grain. Nothing changes until you repair it.");
+        place: "panel/scratches_tab.slint";
+        separated: false;
         SensitivitySlider { }
         ButtonGroup {
             align: GroupAlign.fill;
             Button {
                 text: @tr("REPAIR"); keycap: true; fills: true; enabled: Scratches.found;
-                help: @tr("Repairs the scratch between the lines, as far as they go.");
+                help: root.hair ? @tr("Gives back the light the hair between the lines blocks, as far as they go.") : @tr("Repairs the scratch between the lines, as far as they go.");
                 clicked => { Scratches.repair(); }
             }
         }
         // Under its key, which a longer note so never moves.
         Label { text: Scratches.note; role: TextRole.note; }
+        if Scratches.uncropped: Label {
+            role: TextRole.note;
+            wrap: word-wrap;
+            text: @tr("Whole scan, without its crop. The crop returns when you leave.");
+        }
     }
+    if Scratches.film-asked && Scratches.film-picked: ClearFilm { }
     if Scratches.rows.length > 0: Section {
         title: @tr("Repairs");
-        help: @tr("The scratch repairs of this photo. Point at one to see its lines; remove it to bring the scratch back.");
+        help: @tr("The scratches and hairs repaired on this photo. Point at one to see its lines; remove its repair to bring it back.");
         place: "panel/scratches_tab.slint";
         separated: false;
         for row[i] in Scratches.rows: RepairedRow { place: i; data: row; }

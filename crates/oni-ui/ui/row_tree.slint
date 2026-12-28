@@ -108,6 +108,7 @@ export component RowTree inherits HorizontalLayout {
                         note: row.note;
                         rgb: row.rgb;
                         gone-pass: row.gone-pass;
+                        clicked => { root.row-clicked(row.index, false, false); }
                     }
                     if row.thumb: TouchArea {
                         property <bool> command;

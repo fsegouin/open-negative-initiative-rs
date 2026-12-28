@@ -205,6 +205,26 @@ fn an_export_repairs_a_scratch_whose_patches_were_never_made_and_fails_on_one_it
     let _ = std::fs::remove_dir_all(&root);
 }
 
+#[test]
+fn an_export_fails_as_a_hair_on_one_it_cannot_repair() {
+    let root = std::env::temp_dir().join(format!("oni-export-hair-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    let Some(engine) = engine(&root) else {
+        eprintln!("no adapter: the export's hair is not exercised");
+        return;
+    };
+    let (decoded, mut s) = scratched([0.5; 3]);
+    // Nine pixels of the scan: too short to be measured.
+    let short = vec![Point { x: 0.5, y: 0.5 }, Point { x: 0.51, y: 0.5 }];
+    s.scratches = vec![oni_settings::frame::Scratch::hair(short.clone())];
+    assert!(matches!(render_full_beside(&engine, decoded, &s), Err(Failure::Hair)), "told as a hair");
+    // Twin: a scratch that cannot be measured there is told as one.
+    let (decoded, _) = scratched([0.5; 3]);
+    s.scratches = vec![oni_settings::frame::Scratch::new(short, [0.01; 3])];
+    assert!(matches!(render_full_beside(&engine, decoded, &s), Err(Failure::Scratch)), "told as a scratch");
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 /// A grained negative with two scratches ten rows apart, the second repaired after the first.
 fn tramlines() -> (Decoded, PipelineSettings) {
     let (w, h, rows) = (900usize, 220usize, [105.0f32, 115.0]);

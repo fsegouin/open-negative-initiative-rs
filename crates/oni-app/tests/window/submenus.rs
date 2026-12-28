@@ -219,3 +219,15 @@ pub(crate) fn a_menu_lights_its_line_in_a_soft_grey() {
     let accent = [u32::from(accent.red()), u32::from(accent.green()), u32::from(accent.blue())];
     assert!(!neutral(accent), "twin: the accent's band reads as a colour: {accent:?}");
 }
+
+pub(crate) fn a_line_answers_an_assistive_press() {
+    let (rig, p) = probe();
+    drop(&rig, &p, 40.0, 40.0);
+    // The menu measures its lines on unseen copies laid first: the last is the one shown.
+    let button = i_slint_backend_testing::AccessibleRole::Button;
+    let line = i_slint_backend_testing::ElementHandle::find_by_accessible_label(&p, "Middle").filter(|e| e.accessible_role() == Some(button)).last();
+    assert_eq!(p.get_chosen(), -1);
+    line.expect("the line").invoke_accessible_default_action();
+    rig.pump();
+    assert_eq!(p.get_chosen(), 2);
+}

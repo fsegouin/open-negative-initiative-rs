@@ -11,13 +11,14 @@ use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
 use crate::common;
+use crate::silent_opening::Silent;
 
 const FRAMES: usize = 6;
 /// Each sidecar written as slowly as on a camera's card: the roll's rewrite outlasts a pump by far.
 const CARD_MS: u64 = 60;
 
 pub(crate) fn a_roll_info_typed_as_the_window_closes_reaches_every_frame() {
-    let root = common::Root::new("quit-drafts");
+    let root = common::Root::new("quit-drafts").canonical();
     let folder = root.scans();
     let frames: Vec<PathBuf> = (0..FRAMES).map(|i| folder.join(format!("F{i}.tif"))).collect();
     for path in &frames {
@@ -40,17 +41,22 @@ pub(crate) fn a_roll_info_typed_as_the_window_closes_reaches_every_frame() {
     assert_eq!(lib.get_info_kind(), InfoKind::Roll, "the column shows the roll's info");
     let bodies = || frames.iter().map(|p| sidecar::read(p, false).unwrap().settings.film.and_then(|f| f.camera_body)).collect::<Vec<_>>();
 
-    // Twin: the body committed by its own key is written off the window, so a read at once finds the frames bare.
-    SLOW_DRIVE_MS.store(CARD_MS, Ordering::Relaxed);
+    // Twin: the body committed by its own key is written off the window, so the frames are bare as the key hands back, on a
+    // disk that answers only then; their files are read past it.
+    let bare = |p: &PathBuf| !std::fs::read_to_string(sidecar::url_for(p)).unwrap().contains("Leica M5");
+    let silent = Silent::hold(&folder, Duration::from_secs(20));
     let waits = rig.writing.borrow_mut().take();
     lib.invoke_camera_body_committed("Leica M5".into());
     rig.pump();
-    let early = bodies();
+    rig.until("the rewrite at the disk", Duration::from_secs(10), || silent.waiting() > 0);
+    let early = frames.iter().all(bare);
+    assert!(!silent.answers() && early, "twin: the roll's rewrite still runs when the key hands back");
+    SLOW_DRIVE_MS.store(CARD_MS, Ordering::Relaxed);
     *rig.writing.borrow_mut() = waits;
     rig.pump();
-    assert!(early.iter().any(|b| b.as_deref() != Some("Leica M5")), "twin: the roll's rewrite still runs when the key hands back");
     let landed = bodies();
-    assert!(landed.iter().all(|b| b.as_deref() == Some("Leica M5")), "its landing waited for, every frame carries it: {early:?}, {landed:?}");
+    assert!(landed.iter().all(|b| b.as_deref() == Some("Leica M5")), "its landing waited for, every frame carries it: {landed:?}");
+    assert!(!frames.iter().any(bare), "and its file names it");
 
     // A body typed and never committed: closing the window writes it on every frame before the window goes.
     lib.set_camera_body("Leica M6".into());

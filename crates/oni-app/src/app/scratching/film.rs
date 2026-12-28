@@ -25,7 +25,7 @@ impl Ctl {
     pub(super) fn clear_film_toggled(self: &Rc<Self>) {
         {
             let mut s = self.state.borrow_mut();
-            let asked = scratch::base::apart(s.store.settings());
+            let asked = !s.scratching.hair && scratch::base::apart(s.store.settings());
             s.scratching.armed = asked && !s.scratching.armed;
         }
         self.publish_dedust();
@@ -36,7 +36,7 @@ impl Ctl {
     pub(in crate::app) fn clear_film_armed(&self) -> bool {
         let armed = {
             let s = self.state.borrow();
-            s.scratching.armed && scratch::base::apart(s.store.settings())
+            s.scratching.armed && !s.scratching.hair && scratch::base::apart(s.store.settings())
         };
         armed && self.scratching()
     }
@@ -44,7 +44,7 @@ impl Ctl {
     pub(super) fn publish_clear_film(&self, g: &crate::Scratches) {
         let s = self.state.borrow();
         let settings = s.store.settings();
-        g.set_film_asked(scratch::base::apart(settings));
+        g.set_film_asked(!s.scratching.hair && scratch::base::apart(settings));
         g.set_film_picked(settings.clear_film.is_some());
         g.set_film_armed(s.scratching.armed);
     }

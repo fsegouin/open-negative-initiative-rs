@@ -351,6 +351,11 @@ impl Shell {
 }
 
 impl Ctl {
+    /// Whether a render is asked or under way, read by the checks.
+    pub fn rendering(&self) -> bool {
+        self.worker.busy()
+    }
+
     /// The open frame's settings as the process ends, never waiting on a gesture: the close, whatever asked it, waited for
     /// every write and gesture whose disk answers, or the hand let those of a silent disk go.
     pub fn last_writes(self: &Rc<Self>) -> Option<String> {

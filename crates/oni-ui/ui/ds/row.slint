@@ -118,6 +118,13 @@ export component Row inherits Rectangle {
     accessible-item-selectable: !root.heading;
     accessible-item-selected: root.selected || root.picked || (root.choice && root.checked);
     accessible-description: root.unprepared ? @tr("Not prepared yet") : "";
+    // Never with what the last press of the pointer held.
+    accessible-action-default => {
+        if (root.heading || root.renaming) { return; }
+        root.command = false;
+        root.shift = false;
+        root.clicked();
+    }
     // A title cut short shows whole under the pointer, where the row says nothing else there.
     property <bool> cut;
     property <string> said: root.help != "" ? root.help : root.cut ? root.title : "";

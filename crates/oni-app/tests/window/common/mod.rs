@@ -91,19 +91,25 @@ impl Rig {
         println!("{what}: {:.1} s", start.elapsed().as_secs_f64());
     }
 
-    /// Waits for the writes or moves a gesture runs off the interface's thread to land.
-    /// No render landed for 1.2 s, past a GPU's longest; ten times that on a software adapter, whose renders take seconds.
+    /// No render asked nor under way, and none landed for 1.2 s, a full resolution's build asking one of its own late;
+    /// ten times that on a software adapter, whose renders take seconds.
     pub fn quiet(&self, ctl: &oni_app::app::Ctl) {
+        let start = Instant::now();
         loop {
             let n = ctl.state.borrow().renders();
             std::thread::sleep(Duration::from_millis(1200) * stretch());
             self.settle();
-            if ctl.state.borrow().renders() == n {
+            // Read before what the render thread posted is laid: at rest by then, its last picture is in the queue.
+            let rests = !ctl.rendering();
+            self.pump();
+            if rests && ctl.state.borrow().renders() == n {
                 break;
             }
+            assert!(start.elapsed() < Duration::from_secs(300) * stretch(), "the renders never came to rest");
         }
     }
 
+    /// Waits for the writes or moves a gesture runs off the interface's thread to land.
     pub fn landed(&self, ctl: &oni_app::app::Ctl) {
         self.until("the gesture's writes", Duration::from_secs(30), || !ctl.state.borrow().disk_busy());
     }

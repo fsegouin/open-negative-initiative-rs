@@ -182,6 +182,9 @@ pub const SLIDE_ON_CHAIN_VERSION: i64 = 93;
 pub const REVERSAL_UNSHIPPED_VERSION: i64 = 94;
 /// The version a photo's scratches, kept from 95 on, came to keep the reading of the file each base was measured on.
 pub const SCRATCH_READINGS_VERSION: i64 = super::origin::FIRST_VERSION;
+/// The version a photo came to keep its repaired hairs among its scratches: an older photo stores none, and a build before
+/// it would read each as a scratch with no base and drop what makes it a hair.
+pub const HAIRS_VERSION: i64 = 10098;
 
 /// `document` aged to this format's names and units; `mosaic` is `None` for a document of no file.
 pub(super) fn aged(document: Object, version: i64, mosaic: Option<bool>) -> Object {

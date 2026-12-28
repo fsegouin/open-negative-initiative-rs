@@ -31,16 +31,13 @@ pub(crate) fn the_bar_holds_every_word_on_a_13_inch_screen() {
     // The editor's bar, the fullest, in every language the app speaks, shot on the screen it must fit.
     let needs: Vec<(oni_i18n::Language, f32)> = [oni_i18n::Language::English, oni_i18n::Language::French, oni_i18n::Language::Spanish]
         .into_iter()
-        .filter_map(|language| {
+        .map(|language| {
             common::speak(w, language);
             rig.window.set_size(slint::PhysicalSize::new(AIR_13 as u32, 900));
             rig.settle();
-            if common::placed(w, Role::Button, oni_i18n::tr("EXPORT")).is_empty() {
-                println!("{language:?}: the live interface reads English, judged on the app profile");
-                return None;
-            }
+            assert!(!common::placed(w, Role::Button, oni_i18n::tr("EXPORT")).is_empty(), "{language:?}: the interface is not translated");
             println!("shot {}", rig.shot(&format!("bar-13-inch-{language:?}")).display());
-            Some((language, bar.get_needed()))
+            (language, bar.get_needed())
         })
         .collect();
     println!("the bar needs {needs:?}");
@@ -111,10 +108,7 @@ pub(crate) fn the_bars_last_key_stays_inside_the_narrowest_window_in_every_langu
         rig.settle();
         let read = !common::placed(w, Role::Button, oni_i18n::tr("EXPORT")).is_empty();
         assert!(read || language != oni_i18n::Language::English, "no key read: a compiled interface needs SLINT_EMIT_DEBUG_INFO=1");
-        if !read {
-            println!("{language:?}: the live interface reads English, judged on the app profile");
-            continue;
-        }
+        assert!(read, "{language:?}: the interface is not translated");
         let end = right_end(rig, w, NARROWEST, height);
         assert!(end <= NARROWEST - END + 0.5, "{language:?}, the editor: the last key ends at {end} pt");
         rig.key("\u{1b}");
@@ -162,10 +156,7 @@ pub(crate) fn the_bar_with_the_years_key_stays_inside_the_window_in_every_langua
         rig.settle();
         let read = !common::placed(w, Role::Button, oni_i18n::tr("EXPORT")).is_empty();
         assert!(read || language != oni_i18n::Language::English, "no key read: a compiled interface needs SLINT_EMIT_DEBUG_INFO=1");
-        if !read {
-            println!("{language:?}: the live interface reads English, judged on the app profile");
-            continue;
-        }
+        assert!(read, "{language:?}: the interface is not translated");
         for width in [NARROWEST, AIR_13] {
             let editor = right_end(rig, w, width, height);
             assert!(!keyed(), "{language:?}, {width} pt: the editor's bar holds no year's key");

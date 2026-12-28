@@ -241,6 +241,11 @@ impl Worker {
         self.slot.put(job);
     }
 
+    /// A job waits, or the render thread is at work on one or on a scan ahead.
+    pub fn busy(&self) -> bool {
+        self.slot.busy()
+    }
+
     /// `path` opens: the scans ahead of the photo left are made no more.
     pub fn opening(&self, path: &str) {
         if let Ok(mut open) = self.open.lock() {

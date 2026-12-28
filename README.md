@@ -45,7 +45,7 @@ scan ─▶ oni-decode ─▶ oni-pipeline ─▶ oni-graph + oni-render ─▶ 
 | `oni-render` | Every GPU kernel in WGSL, beside the scalar reference that judges it |
 | `oni-graph` | The render graph: chains of WGSL stages over `rgba32float`, evaluated by region |
 | `oni-pipeline` | A frame's settings to its working-space image, on the render graph |
-| `oni-measure` | The measurement behind the automatic keys: the roll's reference, the pipette, Auto White Balance, and the scratches' repair |
+| `oni-measure` | The measurement behind the automatic keys: the roll's reference, the pipette, Auto White Balance, and the scratches' and hairs' repair |
 | `oni-colour` | Working and export spaces, ICC conversion, proof, paper correction |
 | `oni-export` | TIFF and JPEG writers, metadata, resize, size estimate, presets |
 | **The model and the files** | |

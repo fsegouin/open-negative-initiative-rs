@@ -43,7 +43,7 @@ pub fn heal(engine: &Shared, full: &oni_graph::Source, settings: &PipelineSettin
     let (mut made, mut failed) = (0, None);
     crate::heal::ensure(engine, full, &caches, &mut Default::default(), || Some(settings.clone()), |one| match one {
         Ok(_) => made += 1,
-        // A scratch comes before the dust, and is what is told of the two.
+        // A scratch or a hair comes before the dust, and is what is told of the two.
         Err((key, e)) => failed = failed.take().or(Some((key, e))),
     });
     if made > 0 {
@@ -52,8 +52,8 @@ pub fn heal(engine: &Shared, full: &oni_graph::Source, settings: &PipelineSettin
     match failed {
         Some((key, e)) => {
             crate::timing::line(&format!("export: a patch not generated: {e}"));
-            let scratch = settings.scratches.iter().flat_map(|one| one.parts()).any(|part| PatchKey::of(settings, &part) == key);
-            Err(if scratch { Failure::Scratch } else { Failure::Dust })
+            let failed = settings.scratches.iter().find(|one| one.parts().any(|part| PatchKey::of(settings, &part) == key));
+            Err(failed.map_or(Failure::Dust, |one| if one.hair { Failure::Hair } else { Failure::Scratch }))
         }
         None => Ok(()),
     }

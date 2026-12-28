@@ -7,7 +7,7 @@ use i_slint_backend_testing::AccessibleRole as Role;
 use oni_app::{Act, AppSettings, MainWindow, RowsProbe};
 use oni_i18n::{Language, tr};
 use slint::platform::WindowEvent;
-use slint::{ComponentHandle, PhysicalSize};
+use slint::{ComponentHandle, LogicalPosition, PhysicalSize};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -36,22 +36,28 @@ pub(crate) fn every_settings_key_stays_on_its_page_in_every_language() {
     let settings = window.global::<AppSettings>();
     settings.set_shown(true);
     let right = (SMALLEST.0 as f32 + CARD) / 2.0 - PADDING;
+    // The page scrolled to its foot or back to its head: the longer languages run past the smallest window.
+    let scrolled = |by: f32| {
+        let position = LogicalPosition::new(right - 100.0, SMALLEST.1 as f32 / 2.0);
+        rig.window.dispatch_event(WindowEvent::PointerScrolled { position, delta_x: 0.0, delta_y: by });
+        rig.settle();
+    };
+    let (head, foot) = (2000.0, -2000.0);
     // The rows that would have run past the page on one line, each found on two.
     let mut carried = 0;
-    // Whether a language besides English was read, which only the compiled interface translates.
+    // Whether a language besides English was read.
     let mut translated = false;
     for language in Language::ALL {
         oni_app::language::speak(Some(language));
         settings.set_section(4);
         rig.settle();
-        if language != Language::English && common::placed(&window, Role::Button, tr("Diagnostic Log")).is_empty() {
-            println!("{language:?}: the live interface reads English, judged on the app profile");
-            continue;
-        }
+        scrolled(foot);
+        assert!(!common::placed(&window, Role::Button, tr("Diagnostic Log")).is_empty(), "{language:?}: the interface is not translated");
         translated |= language != Language::English;
         for (i, (section, row)) in ROWS.into_iter().enumerate() {
             settings.set_section(section);
             rig.settle();
+            scrolled(if i == 0 { head } else { foot });
             println!("shot {}", rig.shot(&format!("settings-{}-{section}-{i}", language.key())).display());
             let keys: Vec<Placed> = row.iter().map(|key| common::the(&window, Role::Button, tr(key))).collect();
             for (word, key) in row.iter().zip(&keys) {
@@ -68,13 +74,13 @@ pub(crate) fn every_settings_key_stays_on_its_page_in_every_language() {
         }
     }
     oni_app::language::speak(Some(Language::English));
-    // Twin: the compiled interface's French Help row is too long for one line, so the reading meets a row
-    // that would overflow; the live one reads English alone, every row on one line.
+    // Twin: the French Help row is too long for one line, so the reading meets a row that would overflow.
     assert!(!translated || carried > 0, "twin: some language's row would run past the page on one line");
 
     // About offers no update; twin: the same reading finds the key it does offer.
     settings.set_section(4);
     rig.settle();
+    scrolled(head);
     assert!(common::placed(&window, Role::Button, "Check for Updates").is_empty());
     assert_eq!(common::placed(&window, Role::Button, "What's New").len(), 1);
 

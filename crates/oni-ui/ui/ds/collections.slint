@@ -78,6 +78,7 @@ export component TileView inherits Rectangle {
     accessible-description: root.note;
     accessible-item-selectable: true;
     accessible-item-selected: root.selected;
+    accessible-action-default => { if (root.responds) { root.clicked(); } }
     property <bool> frame: root.marks == TileMarks.apart;
     // The podium only where it lies inside the picture over less than half its height, so a click
     // beside it still reaches the photo.

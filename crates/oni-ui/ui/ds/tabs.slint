@@ -84,6 +84,7 @@ export component Tabs inherits Rectangle {
                 accessible-item-selectable: true;
                 accessible-item-selected: i == root.selected;
                 accessible-description: root.helps[i];
+                accessible-action-default => { if (!root.disabled[i]) { root.picked(i); } }
                 opacity: root.disabled[i] ? State.disabled
                     : i == root.selected || touch.has-hover || i == root.hover-tab ? 1 : TabsStyle.idle;
                 label := Label {

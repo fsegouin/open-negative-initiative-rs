@@ -287,6 +287,7 @@ fn the_wide_corpus_migrates_to_its_goldens() {
     };
     let (goldens, dir) = (PathBuf::from(goldens), scratch("corpus-wide"));
     let files = sidecars(Path::new(&corpus));
+    assert!(!files.is_empty(), "no sidecar in {}", Path::new(&corpus).display());
     let mut wrong = Vec::new();
     for path in &files {
         let name = path.file_name().unwrap().to_string_lossy().strip_suffix(".json").unwrap().to_owned();

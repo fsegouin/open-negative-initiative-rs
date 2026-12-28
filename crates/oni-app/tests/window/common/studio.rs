@@ -77,8 +77,8 @@ pub struct Studio {
 impl Studio {
     /// The studio installed as this process's platform, drawing on `gpu`.
     pub fn open(gpu: &oni_app::render::Device) -> Studio {
-        // SAFETY: set before the shell or any worker thread of this process starts: the films speak the interface's
-        // own language, which the live interface reads in English, and keep their caches to themselves.
+        // SAFETY: set before the shell or any worker thread of this process starts: the films speak English
+        // on any machine, and keep their caches to themselves.
         unsafe { std::env::set_var("ONI_LANGUAGE", "en") };
         if std::env::var_os("ONI_CACHES").is_none() {
             // SAFETY: as above.

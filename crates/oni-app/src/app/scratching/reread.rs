@@ -66,7 +66,7 @@ impl Ctl {
         let (path, before, known, stock, radius) = job;
         let mut next = before.clone();
         change(&mut next);
-        let light = base::known(&known).filter(|_| known.clear_film.is_some() || !known.scratches.is_empty());
+        let light = base::known(&known).filter(|_| known.clear_film.is_some() || known.scratches.iter().any(|one| !one.hair));
         let Some(light) = light.filter(|_| next.film_reading() != before.film_reading()) else {
             return self.write_settings(|s| *s = next);
         };

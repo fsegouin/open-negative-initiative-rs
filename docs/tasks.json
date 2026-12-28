@@ -16932,5 +16932,54 @@
     "title": "The status bar's line keeps its words, and its hint shows whole or not at all",
     "status": "done",
     "detail": "At the smallest window in French or Spanish the development pause's line took the row, leaving the photo's name at an ellipsis, and was itself cut before its dates. The line keeps ten steps of 16 points, or its words where they are shorter, and the pause's line is laid only where it fits whole beside it (`StatusBar.hint-whole-only`); the editor's word on editing the whole roll stays, eliding in the room left. Checks: `status_line`, in the three languages at the smallest window and on a wide one, and `prepare_ending`, the editor's hint in French at the smallest window, with their twins."
+  },
+  {
+    "id": 6320,
+    "type": "feature",
+    "title": "Scratches repairs hairs as well: a click follows one along its curve, Repair gives its light back",
+    "status": "done",
+    "detail": "A Scratch and Hair switch opens the tool's column (`Scratches.kind`), kept across photos while the app runs. In Hair a click follows a hair either way (`oni_measure::hair::follow`): evidence in 24 directions on the channels' mean log light, read by tiles about the click, and the cheapest path over a place and a direction. A further click carries it on from its nearer end; two clicks no more than 400 pixels apart join one too faint for either. A search stops at 2.5 million states, some 350 MB, and a path that gains nothing over 40 pixels of grain goes no further; a new click, a repair, the other side or another photo ends the one under way. The panel keeps REPAIR and its note in view at the smallest window: the clear film's section goes under them once picked, and the line on the crop too. A search asks whether it is still wanted between its reads too, so one left behind stops over film already read (`Scan::wanted`). A click on the line standing leaves it where the hair is too faint there to be followed anew, and what is said of a line goes once Sensitivity hides it. A path whose click it would be stronger without is refused, and so is one that crosses 60 pixels of grain. Nothing changes until Repair. It asks for no film base and no clear film, and serves negatives, slides and black and white. Checks: `hair` unit tests, `hair_on_film` on a real scan (`ONI_HAIR_DIR`), `scratching::hairs`, the window checks `hairs` and `hairs_panel`, with their twins."
+  },
+  {
+    "id": 6321,
+    "type": "feature",
+    "title": "A hair's repair gives back the share of light it blocks, and leaves a part that blocks nearly all",
+    "status": "done",
+    "detail": "`oni_measure::hair::repair`: each channel over the film's tone either side, one width, the amount, place and width of each 10 pixels fitted and joined as strongly as the grain asks, the ends looked for 16 pixels past the path. A holder is dark film at an end on which the hair no longer shows: a shadow of the picture as dark, where it does, is repaired. Light is only ever added. Past 1.8 of natural log light a stretch is left as scanned and the tool points to De-dust before the repair and after it; a hair dense all along, too wide or too short offers none and is told so. A repair a redo brought back is not laid twice. A hair stands in the scratches' list, so each repair is measured over those before it and named under them (`PatchKey::under`), and is laid as their featherless patches. An export that cannot repair one says so. Checks: `hair::repair`, `heal::hairs`, with their twins."
+  },
+  {
+    "id": 6322,
+    "type": "feature",
+    "title": "Sidecar format 10098: a photo keeps its hairs among its scratches",
+    "status": "done",
+    "detail": "`Scratch::hair` marks one, its `base` unwritten and no reading of the film moved onto it. A file of 10097 holds every scratch as before and is brought to 10098 with nothing changed but its number; the number is what keeps an older build from reading a hair as a scratch and dropping its mark. Checks: `hairs` in oni-settings, on files of 10097, 10098 and the next, with their twins; the corpus' newer file moves to 10099."
+  },
+  {
+    "id": 6323,
+    "type": "feature",
+    "title": "One click on the Hair side follows a faint, nearly straight line to both its ends",
+    "status": "done",
+    "detail": "A thin scratch that scatters light blocks it as a hair does, and its evidence, about what the grain's best paths offer, ended a hair's follower within a hundred pixels, a click at a time. `oni_measure::hair::straight` seeks the best of 180 directions about the click on pieces of 12 pixels, then carries the line on along itself over the stretches that do not show. It must gain past one more than the grain gives, run the same way, and not be another line that runs on beside; a line wider than a soft rim's 2.2 pixels is refused. `hair::followed` keeps, of the two ways, the path that holds more evidence, both read alike, the straight one only where it would show by itself at rest, as some straight way through a speck always holds a little more, and of two lines that cross the one the click lies on; the strengths share Sensitivity's scale, and a way not kept lends its own to no other line. Two clicks and a further one join a straight line too faint for one. The tool's words tell what goes in Hair and in Scratch by how the line looks on the photo, on a slide too, and Scratch points to Hair for a light line. A repair reads the film about its parts alone, not the box of its whole path: corner to corner on 47 Mpx, the process grew by 12 to 19 MB against 730 to 1480 on a Mac, which backs only the pages touched of the box still reserved, the pixels the same. A repair made over another whose patches went meanwhile, taken back by the hand, is not written: it may have been read on two states (`heal::ensure`). Checks: `hair::straight`, `scratching::hairs`, the window checks `hairs` and `hairs_panel`, with their twins."
+  },
+  {
+    "id": 6324,
+    "type": "fix",
+    "title": "The window checks wait on the state they need, and a failed one's message reaches the end of the run",
+    "status": "done",
+    "detail": "`Rig::quiet` held the renders at rest once none had landed for 1.2 s, which a busy GPU outruns: it reads the render thread too (`Latest::busy`, `Ctl::rendering`). `quit_drafts` had some 100 ms to read the frames before their rewrite landed: its disk answers only once they are read. The runner prints each failed check's output after every other line, and `scripts/check` what it said rather than the log's last 40 lines: a panic's message whole, or the last ten lines of a check that never panicked, with the exit status the runner adds. `busy` holds while the render thread only looks for a value between two bands of a scan. The runner starts twelve checks at most by default, as more fail from load, takes no `ONI_JOBS=0`, which passed every check without running one, and asserts that each chosen check ran; `scripts/check` fails where its arguments choose no test binary, and the wide corpus where its folder holds no sidecar. Checks: `latest` unit tests, with their twins."
+  },
+  {
+    "id": 6325,
+    "type": "fix",
+    "title": "Tabs, switches, menu lines, pickers, rows and photos answer an assistive press",
+    "status": "done",
+    "detail": "Each told assistive tools what it is and nothing answered their press, so a screen reader could not pick a tab, flip a switch, open a picker or choose its line, show a Settings page, nor pick a photo in the gallery or the filmstrip. `Tabs`, `Toggle`, `MenuEntry`, `Picker`, `Row` and `TileView` hold the default action, which does what a plain click does: one out of reach stays deaf, and a row or a photo is picked alone, whatever key the last press of the pointer held. A switch and a menu's line tell whether they are enabled. Checks: the window checks `keyboard`, `outside`, `submenus`, `session`, `gallery_keys` and `hairs_panel`."
+  },
+  {
+    "id": 6326,
+    "type": "fix",
+    "title": "A click on the end of a scratch's lines leaves them standing, and the window checks judge every language",
+    "status": "done",
+    "detail": "A scratch that stops near the film's edge is drawn on to it, past where a click follows it: a click there dropped the line and said no scratch was found, or said so of one already repaired. The line the click lies on stays where the search finds none (`Scratching::land_scratch`), and a click on a repaired one is told so (`on_a_repair`). The window checks skipped French and Spanish where the interface read at run time stayed English, which Slint 1.19 translates: they fail there instead (`docs/research/i18n-dev-builds.md`), and `settings_rows` scrolls About, whose French runs past the smallest window. In Spanish the notes and helps that send to De-dust name it Polvo, as its key does. Checks: `scratching` and `scratch::trace` unit tests, with their twins, and the window checks `toolbar_fit`, `export_grey`, `welcome_card`, `sheet_rows`, `settings_rows`, `mode_header`, `zones`, `scratches` and `hairs_panel`."
   }
 ]

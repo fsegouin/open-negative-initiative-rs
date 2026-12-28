@@ -79,7 +79,7 @@ There are two pipes, and `Pipeline::image` (`crates/oni-pipeline/src/chain.rs`) 
 |---|---|---|---|---|---|
 | 1 | Decode | all | LibRaw at half size, or the whole decode when Settings, De-dust, Details or export ask for it; other files through the image reader. Gives camera channels or the camera matrix and the working primaries (`Reading::of`). | `sourceEncoding`, `cameraChannels`, `primariesConverted`, `decodedFromMosaic`, `rgbPasses`, `passOf`; preference `fullDecode` | decode |
 | 2 | Input reduction | all | Lanczos down to the request's scale | none | spatial |
-| 3 | Scratches' repairs, then dust patches | all | Heals each scratch, then each stroke, on the decoded scan, before the crop and before exposure (`healing::Healing::laid`; kernels stroke_mask, gaussian, blend_with_mask) | `scratches[].path`, `.base`; `corrections[].id`, `.stroke`, `.radius` | spatial |
+| 3 | Scratches' and hairs' repairs, then dust patches | all | Heals each scratch and hair, in the list's order, then each stroke, on the decoded scan, before the crop and before exposure (`healing::Healing::laid`; kernels stroke_mask, gaussian, blend_with_mask) | `scratches[].path`, `.base`, `.hair`; `corrections[].id`, `.stroke`, `.radius` | spatial |
 | 4 | Optical vignetting | digital | Lens fall-off correction (`stages::optical_vignette`) | `lensCorrection.vignetting` | pixel |
 | 5 | Capture exposure | film | Takes away the capture's exposure | `captureStops` | pixel |
 | 6 | Flat-field | film | Evens out the backlight with a mask, with its strength and colour | `flatField.mask`, `.custom`, `.amount`, `.temperature`, `.tint` | pixel |
@@ -408,9 +408,10 @@ More on the Roll tab:
 
 | Label | Path | Typology | Range | Rest | Family | Stage | Notes |
 |---|---|---|---|---|---|---|---|
-| PICK CLEAR FILM | `clearFilm` | Pipette | none | none | Frame | none | Asked on a roll with no film base; laid on the roll's frames read alike. Moves no pixel. Excluded from presets. |
+| PICK CLEAR FILM | `clearFilm` | Pipette | none | none | Frame | none | Asked on Scratch alone, on a roll with no film base; laid on the roll's frames read alike. Moves no pixel. Excluded from presets. |
 | Sensitivity | preference `scratchSensitivity` | Continuous slider | 0 to 1 | 0.5 | Outside | none | Tells whether the line followed shows |
-| REPAIR; repair rows, each with a remove key | `scratches[]` (`id`, `path`, `base`, `reading`) | Canvas tool | none | none | Frame | 3 | Laid on the scan under the dust. `reading` names the reading of the file `base` was measured on. Excluded from presets. |
+| Scratch, Hair | none | Tabs | 0, 1 | Scratch | Outside | none | What a click looks for: a line that lets light through, or one that blocks it, bent or straight; kept across photos while the app runs |
+| REPAIR; repair rows, each with a remove key | `scratches[]` (`id`, `path`, `base`, `reading`, `hair`) | Canvas tool | none | none | Frame | 3 | Laid on the scan under the dust. `reading` names the reading of the file `base` was measured on; `hair` marks a hair, which keeps neither. Excluded from presets. |
 
 ### 2.6 Prepare the Roll (`prepare.slint`, `prepare_state.slint`; draft kept in `.oni-prepare.json`, `crates/oni-settings/src/prepare.rs`)
 

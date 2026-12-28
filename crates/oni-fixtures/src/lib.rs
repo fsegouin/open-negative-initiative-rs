@@ -4,6 +4,7 @@
 pub mod dng;
 #[cfg(unix)]
 pub mod fifo;
+pub mod hair;
 pub mod tiff;
 
 use std::path::PathBuf;
@@ -17,6 +18,8 @@ pub const LUMIX_DIR: (&str, &str) = ("ONI_LUMIX_DIR", "/mnt/user-data/uploads/Ne
 pub const BILLIARD_DIR: (&str, &str) = ("ONI_BILLIARD_DIR", "/mnt/user-data/uploads/Scans/2026-10-27");
 /// The support folder of the app that edited that roll, holding the flat-field mask its frames name.
 pub const BILLIARD_SUPPORT: (&str, &str) = ("ONI_BILLIARD_SUPPORT", "/mnt/user-data/uploads/Support");
+/// A scan with a real hair on it, `hair.tif`, followed and repaired where `oni-measure`'s check says it lies.
+pub const HAIR_DIR: (&str, &str) = ("ONI_HAIR_DIR", "/mnt/user-data/uploads/Hair");
 /// raw.pixls.us' Nikon Z 8 samples: one lossless NEF, one in each High Efficiency mode.
 pub const NIKON_HE_DIR: (&str, &str) = ("ONI_NIKON_HE_DIR", "/mnt/user-data/uploads/Documents/oni-samples/Nikon Z 8");
 

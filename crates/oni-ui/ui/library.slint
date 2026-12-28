@@ -279,6 +279,7 @@ export component Grid inherits Surface {
                 focused: keys.has-focus && t.cursor;
                 rating: Library.tiles-rated;
                 medal-picked(m) => { Library.tile-medal-picked(t.index, m); }
+                clicked => { Library.tile-clicked(t.index, false, false); }
                 hovered: pointer.has-hover && pointer.mouse-x >= t.x && pointer.mouse-x < t.x + t.width
                     && pointer.mouse-y + Library.scroll >= t.y && pointer.mouse-y + Library.scroll < t.y + t.height;
             }

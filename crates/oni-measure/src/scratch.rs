@@ -22,7 +22,7 @@ const FADE: f64 = 60.0;
 /// What a piece's smoothing leaves of its noise: the root of the squares of its three weights.
 const SMOOTHED: f64 = 0.61;
 /// The normal deviation's share of the median one.
-const MEDIAN_SHARE: f64 = 0.6745;
+pub(crate) const MEDIAN_SHARE: f64 = 0.6745;
 
 /// One channel of a band of the scan about a scratch, as natural log light in rows.
 pub struct Band {
@@ -83,7 +83,7 @@ fn spread(band: &Band, path: &[f64], flank: &[f64], silver: &[bool]) -> f64 {
 }
 
 /// `a x = b` for three unknowns, by elimination on the largest pivot; none when no single answer fits.
-fn solved(mut a: [[f64; 4]; 3]) -> Option<[f64; 3]> {
+pub(crate) fn solved(mut a: [[f64; 4]; 3]) -> Option<[f64; 3]> {
     for c in 0..3 {
         let top = (c..3).max_by(|&i, &j| a[i][c].abs().total_cmp(&a[j][c].abs())).expect("a row left");
         a.swap(c, top);

@@ -81,10 +81,7 @@ pub(crate) fn the_welcome_fills_the_window_in_every_language() {
         oni_app::language::speak(Some(language));
         sized(&rig, (w as u32, h as u32));
         shown(&rig, &help, 1);
-        if common::placed(&window, Role::Button, tr("Next Gift")).is_empty() {
-            println!("{language:?}: the live interface reads English, judged on the app profile");
-            continue;
-        }
+        assert!(!common::placed(&window, Role::Button, tr("Next Gift")).is_empty(), "{language:?}: the interface is not translated");
         for page in 1..=5 {
             shown(&rig, &help, page);
             println!("shot {}", rig.shot(&format!("welcome-{}-1100x680-{page}", language.key())).display());

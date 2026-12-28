@@ -39,17 +39,14 @@ fn photo(w: &oni_app::MainWindow) -> [f32; 4] {
     [after[0] - c.get_frame_x() + c.get_image_x(), after[1] - c.get_frame_y() + c.get_image_y(), c.get_image_width(), c.get_image_height()]
 }
 
-/// The window in each language it reads, the zones laid anew in it; English alone on the live interface.
+/// The window in each language it reads, the zones laid anew in it.
 fn shots(app: &common::App, name: &str) {
     use oni_i18n::Language::{English, French, Spanish};
     let (ctl, z) = (&app.shell.ctl, app.shell.window.global::<Zones>());
     for language in [French, Spanish, English] {
         common::speak(&app.shell.window, language);
         app.rig.settle();
-        if common::placed(&app.shell.window, AccessibleRole::Button, oni_i18n::tr("EXPORT")).is_empty() {
-            println!("{language:?}: the live interface reads English, judged on the app profile");
-            continue;
-        }
+        assert!(!common::placed(&app.shell.window, AccessibleRole::Button, oni_i18n::tr("EXPORT")).is_empty(), "{language:?}: the interface is not translated");
         // The strip's line follows the language picked, read off the zones shown.
         if ctl.state.borrow().zones_shown().is_some() {
             let head = oni_i18n::tr!("Zones: {shares}", shares = "");

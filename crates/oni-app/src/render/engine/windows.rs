@@ -1,4 +1,4 @@
-//! The scan a scratch is measured on, read back a window at a time.
+//! The scan a scratch or a hair is measured on, read back a window at a time.
 
 use super::*;
 
@@ -10,8 +10,8 @@ impl Engine {
         self.graph.render(&Image::new(full), region, None).map_err(|e| e.to_string())
     }
 
-    /// The decoded scan over `window` with the repairs of `settings` whose patches are made laid: what a scratch is measured
-    /// on, over the scratches repaired before it, so its patch never lays their light back.
+    /// The decoded scan over `window` with the repairs of `settings` whose patches are made laid: what a scratch or a hair is
+    /// measured on, over those repaired before it, so its patch never lays their light back.
     pub fn repaired_region(&mut self, full: &Source, settings: &PipelineSettings, window: [u32; 4]) -> Result<Vec<[f32; 4]>, String> {
         self.read_custom(settings);
         let inputs = Inputs { patches: patches_for(&self.patches, settings), ..Inputs::default() };

@@ -5,8 +5,15 @@ use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration;
 
 pub struct Latest<T> {
-    slot: Mutex<(Option<T>, bool)>,
+    slot: Mutex<Slot<T>>,
     wake: Condvar,
+}
+
+struct Slot<T> {
+    value: Option<T>,
+    closed: bool,
+    /// The thread that takes the values is at work on what its last wait found.
+    working: bool,
 }
 
 /// What a wait on the slot found.
@@ -24,42 +31,55 @@ impl<T> Default for Latest<T> {
 
 impl<T> Latest<T> {
     pub const fn new() -> Latest<T> {
-        Latest { slot: Mutex::new((None, false)), wake: Condvar::new() }
+        Latest { slot: Mutex::new(Slot { value: None, closed: false, working: false }), wake: Condvar::new() }
     }
 
     /// Lays `value` in the slot, replacing one still waiting there.
     pub fn put(&self, value: T) {
-        self.slot.lock().expect("latest slot").0 = Some(value);
+        self.slot.lock().expect("latest slot").value = Some(value);
         self.wake.notify_one();
     }
 
     /// Ends the waits: every one from now on finds the slot closed.
     pub fn close(&self) {
-        self.slot.lock().expect("latest slot").1 = true;
+        self.slot.lock().expect("latest slot").closed = true;
         self.wake.notify_one();
     }
 
     /// A value is waiting.
     pub fn waiting(&self) -> bool {
-        self.slot.lock().map(|s| s.0.is_some()).unwrap_or(false)
+        self.slot.lock().map(|s| s.value.is_some()).unwrap_or(false)
+    }
+
+    /// A value is waiting, or the thread that takes them has not come back for another.
+    pub fn busy(&self) -> bool {
+        self.slot.lock().map(|s| s.value.is_some() || s.working).unwrap_or(false)
     }
 
     /// The value waiting, after at most `patience`, or forever without one.
     pub fn take(&self, patience: Option<Duration>) -> Taken<T> {
         let mut s = self.slot.lock().expect("latest slot");
+        s.working = false;
         loop {
-            if s.1 {
+            if s.closed {
                 return Taken::Closed;
             }
-            if let Some(value) = s.0.take() {
+            if let Some(value) = s.value.take() {
+                s.working = true;
                 return Taken::Value(value);
             }
             match patience {
                 None => s = self.wake.wait(s).expect("latest slot"),
+                // Asked between two pieces of work: the lock is never let go, or the thread would read as at rest.
+                Some(p) if p.is_zero() => {
+                    s.working = true;
+                    return Taken::TimedOut;
+                }
                 Some(p) => {
                     let (next, waited) = self.wake.wait_timeout(s, p).expect("latest slot");
                     s = next;
-                    if waited.timed_out() && s.0.is_none() && !s.1 {
+                    if waited.timed_out() && s.value.is_none() && !s.closed {
+                        s.working = true;
                         return Taken::TimedOut;
                     }
                 }
@@ -149,4 +169,45 @@ mod tests {
         assert!(matches!(slot.take(None), Taken::Closed));
     }
 
+    #[test]
+    fn a_slot_is_busy_from_a_value_laid_until_its_thread_comes_back_for_another() {
+        let slot = Arc::new(Latest::new());
+        slot.put(1);
+        assert!(slot.busy());
+        assert!(matches!(slot.take(None), Taken::Value(1)));
+        // The value is taken and its work is not done: one that waits alone would tell the thread at rest.
+        assert!(slot.busy() && !slot.waiting());
+        let (taken, started) = (slot.clone(), std::time::Instant::now());
+        let back = std::thread::spawn(move || matches!(taken.take(None), Taken::Closed));
+        while slot.busy() {
+            assert!(started.elapsed() < Duration::from_secs(10), "the thread never came back");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        slot.close();
+        assert!(back.join().unwrap());
+    }
+
+    #[test]
+    fn a_thread_that_only_looks_for_a_value_between_two_pieces_of_work_stays_busy() {
+        let slot = Arc::new(Latest::new());
+        slot.put(1);
+        assert!(matches!(slot.take(None), Taken::Value(1)));
+        let polled = slot.clone();
+        let polling = std::thread::spawn(move || (0..200_000).for_each(|_| assert!(matches!(polled.take(Some(Duration::ZERO)), Taken::TimedOut))));
+        while !polling.is_finished() {
+            assert!(slot.busy(), "at rest between two pieces of work");
+        }
+        polling.join().unwrap();
+        // Twin: closed, the same look ends the wait.
+        slot.close();
+        assert!(matches!(slot.take(Some(Duration::ZERO)), Taken::Closed));
+    }
+
+    #[test]
+    fn a_slot_is_busy_while_its_thread_uses_the_time_no_value_filled() {
+        let slot = Latest::<i32>::new();
+        assert!(!slot.busy(), "twin: nothing laid, nothing taken");
+        assert!(matches!(slot.take(Some(Duration::from_millis(5))), Taken::TimedOut));
+        assert!(slot.busy());
+    }
 }

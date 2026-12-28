@@ -65,16 +65,13 @@ pub(crate) fn the_greyscale_switch_is_offered_for_black_and_white_photos_alone()
     assert!(stored() && e.get_greyscale(), "the click turns it on");
     let kept = || std::fs::read_to_string(support.join("preferences.json")).unwrap_or_default().contains(r#"\"greyscale\":true"#);
     rig.until("the choice kept with the export's settings", Duration::from_secs(10), kept);
-    // In each language the switch, its words and its note lie inside the panel; the compiled interface reads them.
+    // In each language the switch, its words and its note lie inside the panel.
     for language in [Language::English, Language::French, Language::Spanish] {
         common::speak(w, language);
         rig.settle();
         let found = common::placed(w, Role::Checkbox, tr("One grey channel"));
         assert!(!found.is_empty() || language != Language::English, "no switch read: a compiled interface needs SLINT_EMIT_DEBUG_INFO=1");
-        if found.is_empty() {
-            println!("{language:?}: the live interface reads English, judged on the app profile");
-            continue;
-        }
+        assert!(!found.is_empty(), "{language:?}: the interface is not translated");
         let (note, key, room) = (common::the(w, Role::Text, &e.get_grey_note()), found[0], panel(w));
         let words = common::the(w, Role::Text, tr("One grey channel"));
         println!("{language:?}: the switch {key:?}, its words {words:?}, the note {note:?} in the panel {room:?}");

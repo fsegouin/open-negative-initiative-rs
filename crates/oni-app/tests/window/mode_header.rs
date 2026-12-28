@@ -60,7 +60,7 @@ pub(crate) fn every_tool_title_is_whole_at_the_smallest_window() {
             let (english, title) = (title, tr(title));
             let found = titles(w, title, left);
             if language != Language::English && found.is_empty() && !titles(w, english, left).is_empty() {
-                println!("{language:?}: the live interface reads English, judged on the app profile");
+                panic!("{language:?}: the interface is not translated");
             } else {
                 assert_eq!(found.len(), 1, "{language:?}: one title {title:?} in the panel, found {found:?}");
                 assert!(whole(found[0]), "{language:?}: {title:?} laid {} wide, its words want {}", found[0].0.width, found[0].1);

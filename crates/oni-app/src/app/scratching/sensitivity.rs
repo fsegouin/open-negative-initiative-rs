@@ -1,4 +1,4 @@
-//! The Sensitivity of Scratches: how faint a line a click may follow. The line is searched once, as faint as any, and
+//! The Sensitivity of Scratches: how faint a scratch or a hair a click may follow. The line is searched once, as faint as any, and
 //! the slider alone tells whether it is shown, so it moves with no search.
 
 use super::*;
@@ -15,7 +15,7 @@ impl Scratching {
 
     /// The line the last click followed, while it lets through what the slider asks.
     pub(super) fn found(&self) -> Option<&Scratch> {
-        let asked = trace::asked(self.sensitivity.into());
+        let asked = if self.hair { oni_measure::hair::follow::asked } else { trace::asked }(self.sensitivity.into());
         self.followed.as_ref().filter(|(_, light)| *light >= asked).map(|(one, _)| one)
     }
 }

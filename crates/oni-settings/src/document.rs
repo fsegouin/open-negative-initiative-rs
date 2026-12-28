@@ -17,7 +17,7 @@ use std::fmt;
 pub const FORMAT: &str = "oni-frame";
 /// Moved at every change of the document's shape, an added field included, or of what a field keeps; this build's own
 /// range, far past the numbers of the one it is forked from (`migrate::origin`).
-pub const VERSION: i64 = 10097;
+pub const VERSION: i64 = 10098;
 
 /// Long side the fraction scale was calibrated on, hence what a stored fraction meant.
 pub const RADIUS_REFERENCE_SIDE: f64 = 8368.0;

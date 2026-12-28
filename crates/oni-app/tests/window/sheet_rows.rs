@@ -57,18 +57,13 @@ pub(crate) fn every_sheets_keys_stand_whole_inside_its_card_in_every_language() 
     for language in [oni_i18n::Language::English, oni_i18n::Language::French, oni_i18n::Language::Spanish] {
         oni_app::language::speak(Some(language));
         rig.settle();
-        // The live interface of a debug build reads English: its other languages are judged on the app profile.
+        // The New Roll key is laid by the check itself, in English; every other is the interface's own.
         let word = |english: &'static str| if english == "Create Roll" { english } else { oni_i18n::tr(english) };
         for (name, show, keys) in &sheets {
             show(true);
             rig.settle();
             let found: Vec<Option<Placed>> = keys.iter().map(|k| common::placed(w, Role::Button, word(k)).into_iter().last()).collect();
-            if language != oni_i18n::Language::English && found.iter().all(Option::is_none) {
-                show(false);
-                rig.settle();
-                println!("{language:?}: the live interface reads English, judged on the app profile");
-                break;
-            }
+            assert!(found.iter().any(Option::is_some), "{language:?}, {name}: the interface is not translated");
             let c = card(w);
             println!("{language:?}, {name}: card {c:?}, keys {found:?}");
             println!("shot {}", rig.shot(&format!("sheet-rows-{}-{}", language.key(), name.replace(' ', "-"))).display());

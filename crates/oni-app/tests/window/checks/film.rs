@@ -1,4 +1,4 @@
-//! The checks of scanning film, picking its bare film and repairing its scratches, by the name the runner prints and filters on.
+//! The checks of scanning film, picking its bare film and repairing its scratches and hairs, by the name the runner prints and filters on.
 
 use super::*;
 
@@ -10,6 +10,8 @@ pub(crate) const FILM: &[(&str, fn())] = &[
     check!(scratch_film::a_clear_film_read_behind_a_rename_reaches_the_photo_where_it_now_lies),
     check!(scratch_part::a_faint_part_of_a_scratch_answers_the_slider_and_its_repair_stops_with_it),
     check!(scratch_view::scratches_shows_the_whole_scan_and_every_way_out_its_crop_again),
+    check!(hairs::a_click_follows_a_hair_with_no_film_base_a_second_carries_it_on_and_repair_gives_its_light_back),
+    check!(hairs_panel::both_sides_of_scratches_fit_the_smallest_window_in_every_language),
     check!(scan_behind::a_first_frame_is_edited_while_the_others_are_scanned_behind_it),
     check!(scanning::a_strip_is_looked_over_then_scanned_into_a_roll_its_next_strips_join),
     check!(scan_states::every_state_of_the_scan_sheet_shows_whole_and_a_long_roll_keeps_its_frame_in_view),

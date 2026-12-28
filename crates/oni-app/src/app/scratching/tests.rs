@@ -1,3 +1,4 @@
+use super::lines::same;
 use super::*;
 use oni_settings::frame::RollReference;
 use oni_settings::id::Id;
@@ -20,6 +21,19 @@ fn a_scratch_found_again_is_the_one_repaired_and_one_beside_it_is_not() {
 }
 
 #[test]
+fn a_repair_brought_back_by_a_redo_is_known_whichever_its_kind() {
+    let size = (4000.0, 3000.0);
+    for kept in [at(|x| 0.2 + x * 0.01), Scratch::hair(at(|x| 0.2 + x * x * 0.1).path)] {
+        let s = PipelineSettings { scratches: vec![kept.clone()], ..PipelineSettings::rest(ConversionMode::Negative, true) };
+        // Found again by another click, a row off.
+        let again = Scratch { id: Id::new(), path: kept.path.iter().map(|p| Point::new(p.x, p.y + 1.0 / 3000.0)).collect(), ..kept };
+        assert!(held(&s, &again, size));
+        // Twin: undone, it is on the photo no more.
+        assert!(!held(&PipelineSettings { scratches: Vec::new(), ..s }, &again, size));
+    }
+}
+
+#[test]
 fn the_lines_run_either_side_of_a_scratch_whichever_way_it_runs() {
     let f = (10.0, 20.0, 400.0, 200.0);
     assert_eq!(beside(&[(0.0, 0.5), (1.0, 0.5)], f, 5.0), "M 10.00 125.00 L 410.00 125.00 M 10.00 115.00 L 410.00 115.00");
@@ -27,18 +41,20 @@ fn the_lines_run_either_side_of_a_scratch_whichever_way_it_runs() {
     // Twin: lines laid on the scratch itself would hide it.
     assert_ne!(beside(&[(0.0, 0.5), (1.0, 0.5)], f, 5.0), beside(&[(0.0, 0.5), (1.0, 0.5)], f, 0.0));
     assert_eq!(beside(&[(0.5, 0.5)], f, 5.0), "");
+    // A point kept twice draws the same lines.
+    assert_eq!(beside(&[(0.0, 0.5), (0.0, 0.5), (1.0, 0.5)], f, 5.0), beside(&[(0.0, 0.5), (1.0, 0.5)], f, 5.0));
 }
 
 #[test]
 fn a_photo_says_why_its_scratches_cannot_be_repaired() {
     let roll = |base| RollReference { id: Id::new(), stops: [0.0; 3], black: [0.2; 3], white: [0.6; 3], base, median: None, awaiting_base: false, camera_channels: true };
     let negative = PipelineSettings { roll_reference: Some(roll(Some([0.2; 3]))), ..PipelineSettings::rest(ConversionMode::Negative, true) };
-    assert_eq!(refusal(&negative), None);
+    assert_eq!(refusal(&negative, false), None);
     let skipped = PipelineSettings { roll_reference: Some(roll(None)), ..negative.clone() };
     let slide = PipelineSettings::rest(ConversionMode::Positive, true);
-    assert!(refusal(&skipped).is_some() && refusal(&slide).is_some());
+    assert!(refusal(&skipped, false).is_some() && refusal(&slide, false).is_some());
     // Twin: the two refusals say different things to do.
-    assert_ne!(refusal(&skipped), refusal(&slide));
+    assert_ne!(refusal(&skipped, false), refusal(&slide, false));
 }
 
 #[test]
@@ -91,4 +107,20 @@ fn a_scan_that_cannot_be_read_is_told_so_and_never_taken_for_film_without_a_scra
     // Twin: the same scan read, even film with no scratch on it, finds none.
     let even = |window: [usize; 4]| -> Result<Vec<[f32; 4]>, String> { Ok(vec![[0.2, 0.2, 0.2, 1.0]; window[2] * window[3]]) };
     assert!(matches!(sought((2400, 600), Point::new(0.5, 0.5), even), Ok(None)));
+}
+
+#[test]
+fn a_click_past_where_the_scratch_standing_is_followed_leaves_it_standing() {
+    let standing = || Scratching { followed: Some((at(|_| 0.5), 12.0)), sensitivity: 0.5, ..Default::default() };
+    let mut t = standing();
+    t.land_scratch(None, false);
+    assert!(t.said == Said::Found && t.found().is_some());
+    // Twins: with none standing nothing is found, or one repaired there is told.
+    let (mut none, mut repaired) = (Scratching::default(), Scratching::default());
+    none.land_scratch(None, false);
+    repaired.land_scratch(None, true);
+    assert!(none.said == Said::Nothing && repaired.said == Said::Already);
+    let mut again = standing();
+    again.land_scratch(Some((at(|_| 0.5), 12.0)), true);
+    assert!(again.said == Said::Already && again.followed.is_none());
 }

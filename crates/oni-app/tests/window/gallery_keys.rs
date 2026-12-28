@@ -144,6 +144,14 @@ pub(crate) fn a_photo_clicked_hands_the_grid_its_keys_and_a_ring_follows_the_key
     assert_eq!(selected(w), ["A"]);
     assert_ne!(common::focused_label(w), "Folders", "the rows no longer hold the keyboard");
     assert_eq!(rings(w), 0, "the click rings neither the rows nor the photo");
+    // An assistive press picks a photo as the hand's does.
+    let read = |label: &str| ElementHandle::find_by_accessible_label(w, label).find(|e| e.accessible_role() == Some(AccessibleRole::ListItem)).unwrap_or_else(|| panic!("{label} is read"));
+    rest(&rig);
+    read("B").invoke_accessible_default_action();
+    rig.pump();
+    assert_eq!(selected(w), ["B"]);
+    rest(&rig);
+    click(&rig, w, tile(w, "A"), None, false);
     rig.chord(Key::Shift, &SharedString::from(Key::RightArrow));
     assert_eq!(selected(w), ["A", "B"], "⇧→ extends the pick");
     rig.key(&SharedString::from(Key::RightArrow));
@@ -170,6 +178,10 @@ pub(crate) fn a_photo_clicked_hands_the_grid_its_keys_and_a_ring_follows_the_key
     rest(&rig);
     click(&rig, w, leftmost(w, AccessibleRole::ListItem, "B"), None, true);
     assert_eq!(marked(w), ["B"], "twin: a plain click leaves its photo alone");
+    rest(&rig);
+    read("D").invoke_accessible_default_action();
+    rig.pump();
+    assert_eq!(marked(w), ["D"]);
     drop(shell);
     let _ = std::fs::remove_dir_all(&made);
 }

@@ -13,14 +13,14 @@ use crate::common;
 
 /// A volume held silent from a thread of its own, the reads and writes waiting on it counted, let go on the check's
 /// word or once `longest` has passed.
-struct Silent {
+pub(crate) struct Silent {
     release: mpsc::Sender<()>,
     holder: std::thread::JoinHandle<bool>,
     waiting: Arc<AtomicUsize>,
 }
 
 impl Silent {
-    fn hold(volume: &Path, longest: Duration) -> Silent {
+    pub(crate) fn hold(volume: &Path, longest: Duration) -> Silent {
         let (volume, (release, released), (holding, held)) = (volume.to_path_buf(), mpsc::channel(), mpsc::channel());
         let waiting = Arc::new(AtomicUsize::new(0));
         let counts = waiting.clone();
@@ -40,12 +40,12 @@ impl Silent {
         Silent { release, holder, waiting }
     }
 
-    fn waiting(&self) -> usize {
+    pub(crate) fn waiting(&self) -> usize {
         self.waiting.load(Ordering::SeqCst)
     }
 
     /// Lets the disk answer; whether it went on answering nothing until its longest wait.
-    fn answers(self) -> bool {
+    pub(crate) fn answers(self) -> bool {
         let _ = self.release.send(());
         self.holder.join().unwrap()
     }

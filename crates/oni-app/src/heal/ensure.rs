@@ -41,7 +41,7 @@ pub fn ensure(engine: &Shared, full: &Source, caches: &Path, skip: &mut HashSet<
         // The dust is copied from film whose scratches are repaired: theirs are made first.
         if let Some(at) = scratch(caches, &settings, skip) {
             let one = &settings.scratches[at];
-            match repaired(engine, full, &settings, at, caches) {
+            match repaired(engine, full, &settings, at, caches, skip) {
                 Ok(made) => made.into_iter().for_each(|key| each(Ok((key, false, (0.0, 0.0))))),
                 Err(e) => {
                     for key in one.parts().map(|part| PatchKey::of(&settings, &part)) {
@@ -63,15 +63,19 @@ pub fn ensure(engine: &Shared, full: &Source, caches: &Path, skip: &mut HashSet<
 }
 
 /// The scratch at `at` repaired whole on the decoded scan, over the repairs of those before it, each of its parts' patches
-/// written under its reading.
-fn repaired(engine: &Shared, full: &Source, settings: &PipelineSettings, at: usize, caches: &Path) -> Result<Vec<PatchKey>, String> {
+/// written under its reading; none where one of those before it was taken back meanwhile.
+fn repaired(engine: &Shared, full: &Source, settings: &PipelineSettings, at: usize, caches: &Path, skip: &HashSet<PatchKey>) -> Result<Vec<PatchKey>, String> {
     let one = &settings.scratches[at];
     let extent = full.extent();
     let size = (f64::from(extent.w), f64::from(extent.h));
-    let window = super::scratches::window(one, size).ok_or("a scratch has no path on the scan")?;
+    let window = super::scratches::window(one, size).ok_or(if one.hair { "a hair has no path on the scan" } else { "a scratch has no path on the scan" })?;
     let before = PipelineSettings { scratches: settings.scratches[..at].to_vec(), corrections: Vec::new(), ..settings.clone() };
-    let pixels = engine.lock()?.repaired_region(full, &before, window)?;
-    let parts = super::scratches::patches(one, size, window, pixels).ok_or("a scratch cannot be measured along its path")?;
+    let pixels = super::scratches::pixels(one, size, window, |at| engine.lock()?.repaired_region(full, &before, at))?;
+    // A repair under this one, its patches gone since, may have been laid on some of the parts read and not on others.
+    if scratch(caches, settings, skip).is_some_and(|first| first < at) {
+        return Ok(Vec::new());
+    }
+    let parts = super::scratches::patches(one, size, window, pixels).ok_or(if one.hair { "a hair cannot be measured along its path" } else { "a scratch cannot be measured along its path" })?;
     let mut made = Vec::with_capacity(parts.len());
     for part in parts {
         let key = PatchKey::of(settings, &part.correction);
@@ -95,3 +99,6 @@ fn generated(engine: &Shared, full: &Source, settings: &PipelineSettings, c: &Co
     e.purge();
     Ok((key, patch.fallback, patch.offset))
 }
+
+#[cfg(test)]
+mod tests;

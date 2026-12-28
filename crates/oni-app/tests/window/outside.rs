@@ -167,3 +167,13 @@ pub(crate) fn a_dropped_menu_is_as_wide_as_its_select() {
     click(&rig, &p, p.get_narrow_x(), p.get_sizes_y());
     assert!(p.get_narrow_menu() > p.get_narrow_field() + 40.0, "a long line widens the menu: {} for {}", p.get_narrow_menu(), p.get_narrow_field());
 }
+
+pub(crate) fn a_picker_opens_on_an_assistive_press() {
+    let (rig, p) = probe();
+    let button = i_slint_backend_testing::AccessibleRole::Button;
+    let field = i_slint_backend_testing::ElementHandle::find_by_accessible_label(&p, "One").find(|e| e.accessible_role() == Some(button));
+    assert!(!p.get_first_open());
+    field.expect("the first picker").invoke_accessible_default_action();
+    rig.pump();
+    assert!(p.get_first_open() && !p.get_second_open());
+}

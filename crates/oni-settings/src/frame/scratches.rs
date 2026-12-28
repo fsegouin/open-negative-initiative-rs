@@ -1,5 +1,5 @@
-//! A scratch's repair as the corrections that lay it: short parts of its path, each a patch of one repair made whole,
-//! so where two overlap they hold the same pixels and no seam shows.
+//! A scratch's or a hair's repair as the corrections that lay it: short parts of its path, each a patch of one repair made
+//! whole, so where two overlap they hold the same pixels and no seam shows.
 
 use super::Correction;
 use crate::{PipelineSettings, Reading};
@@ -8,45 +8,80 @@ use crate::id::Id;
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 
-/// A long scratch to repair: its path in fractions of the scan before stage 0, as a dust stroke's, and the light bare
-/// film read in the decode it was measured on, which a base picked since never moves.
+/// A long scratch or a hair to repair: its path in fractions of the scan before stage 0, as a dust stroke's, and for a
+/// scratch the light bare film read in the decode it was measured on, which a base picked since never moves.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Scratch {
     pub id: Id,
     pub path: Vec<Point>,
+    /// None but zeros on a hair, which is measured against the film beside it alone.
+    #[serde(skip_serializing_if = "unlit", default)]
     pub base: [f32; 3],
     /// The reading `base` is light in (`Reading::film`): on another it is measured again once that one's light is known.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub reading: Option<u64>,
+    /// A hair, or any line that blocks light, bent or straight, where a scratch lets it through. In one list with the scratches, as
+    /// each is measured over the repairs of those before it.
+    #[serde(skip_serializing_if = "std::ops::Not::not", default)]
+    pub hair: bool,
+}
+
+fn unlit(base: &[f32; 3]) -> bool {
+    *base == [0.0; 3]
 }
 
 impl Scratch {
     pub fn new(path: Vec<Point>, base: [f32; 3]) -> Self {
-        Scratch { id: Id::new(), path, base, reading: None }
+        Scratch { id: Id::new(), path, base, reading: None, hair: false }
+    }
+
+    /// A hair along `path`, its points `BEND` apart.
+    pub fn hair(path: Vec<Point>) -> Self {
+        Scratch { hair: true, ..Scratch::new(path, [0.0; 3]) }
     }
 
     /// The columns between two points of a kept path, in pixels of the scan.
     pub const STEP: f64 = 60.0;
     /// The steps of a part: 480 pixels, a patch's tile holding 800.
     const STEPS: usize = 8;
-    /// The brush a part is laid through, in pixels of the scan: its feather starts past the 4.5 a repair reaches, over
-    /// pixels the patch holds as the scan does.
+    /// The brush a part is laid through, in pixels of the scan: past the 4.5 a scratch's repair reaches and a hair's 5.5,
+    /// over pixels the patch holds as the scan does.
     pub const RADIUS: f64 = 11.0;
+    /// The pixels of the scan between two points of a hair's path, whose curve through them strays by a hundredth of one,
+    /// and the steps of its parts: 240 pixels.
+    pub const BEND: f64 = 12.0;
+    const BENDS: usize = 20;
+    /// The steps a hair's parts run past its ends: with the brush's radius, the 16 pixels its own end is looked for on.
+    const PAST: f64 = 0.75;
 
     /// The parts of the path, each starting where the last ends. A part's name is drawn from the scratch's and its
     /// place, so every render and every launch finds the same patches.
     pub fn parts(&self) -> impl Iterator<Item = Correction> + '_ {
         let steps = self.path.len().saturating_sub(1);
-        (0..steps).step_by(Self::STEPS).map(move |from| {
-            let to = (from + Self::STEPS).min(steps);
+        let long = if self.hair { Self::BENDS } else { Self::STEPS };
+        (0..steps).step_by(long).map(move |from| {
+            let to = (from + long).min(steps);
             let name = [self.id.0.as_bytes().as_slice(), &(from as u64).to_le_bytes()].concat();
-            Correction { id: Id::of_bytes(&name), stroke: self.path[from..=to].to_vec(), radius: Self::RADIUS, gesture: Some(self.id) }
+            let mut stroke = self.path[from..=to].to_vec();
+            if self.hair && from == 0 {
+                stroke.insert(0, past(self.path[0], self.path[1]));
+            }
+            if self.hair && to == steps {
+                stroke.push(past(self.path[steps], self.path[steps - 1]));
+            }
+            Correction { id: Id::of_bytes(&name), stroke, radius: Self::RADIUS, gesture: Some(self.id) }
         })
     }
 }
 
+/// Where a hair's path would lead past its `end`, straight on from the point `before` it, on the scan.
+fn past(end: Point, before: Point) -> Point {
+    let on = |end: f64, before: f64| (end + (end - before) * Scratch::PAST).clamp(0.0, 1.0);
+    Point::new(on(end.x, before.x), on(end.y, before.y))
+}
+
 impl PipelineSettings {
-    /// Everything laid on the scan before any stage, in its order: the scratches' parts, then the dust, whose patches
+    /// Everything laid on the scan before any stage, in its order: the scratches' and hairs' parts, then the dust, whose patches
     /// are copied from film whose scratches are repaired.
     pub fn repairs(&self) -> impl Iterator<Item = Cow<'_, Correction>> {
         self.scratches.iter().flat_map(Scratch::parts).map(Cow::Owned).chain(self.corrections.iter().map(Cow::Borrowed))
@@ -65,10 +100,10 @@ impl PipelineSettings {
     }
 
     /// Each scratch measured on another reading than this one moved onto `light`, bare film's as this decode holds it, and
-    /// named anew as its patches lie on the light it had; one measured on this reading keeps its own.
+    /// named anew as its patches lie on the light it had; one measured on this reading keeps its own, and a hair has none.
     pub fn measured_on(mut self, light: [f32; 3]) -> PipelineSettings {
         let now = Some(self.film_reading());
-        for one in self.scratches.iter_mut().filter(|one| one.reading != now) {
+        for one in self.scratches.iter_mut().filter(|one| !one.hair && one.reading != now) {
             (one.id, one.base, one.reading) = (Id::new(), light, now);
         }
         self

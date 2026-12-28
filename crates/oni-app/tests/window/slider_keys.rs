@@ -259,8 +259,8 @@ pub(crate) fn every_slider_has_its_keys_and_a_press_is_three_shown_units() {
         steps_three(rig, w, name);
     }
 
-    // The keys' tooltips are the catalogue's texts, so they speak the app's language: the interface read
-    // at run time stays English, the compiled one shows the French and Spanish laid for each.
+    // The keys' tooltips are the catalogue's texts, so they speak the app's language: English
+    // here, with a French and a Spanish laid for each.
     tab(rig, w, PanelTab::Color);
     let pattern = format!("{{}} {MINUS}: lower by {{}}");
     let english_words = pattern.replacen("{}", "Exposure", 1).replacen("{}", "0.03 EV", 1);

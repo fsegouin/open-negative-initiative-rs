@@ -59,6 +59,9 @@ pub(crate) fn the_tile_size_and_the_muted_clicks_outlast_the_session() {
     // Twin: a page not shown says so.
     assert_eq!(of(Role::ListItem, "Editor").and_then(|e| e.accessible_item_selected()), Some(false));
     assert_eq!(of(Role::Tab, "Archive").and_then(|e| e.accessible_item_selected()), Some(true));
+    of(Role::ListItem, "Editor").expect("the Editor row").invoke_accessible_default_action();
+    rig.pump();
+    assert_eq!(sheet.get_section(), 1, "an assistive press shows the row's page");
     sheet.set_section(1);
     rig.pump();
     let switches: Vec<_> = i_slint_backend_testing::ElementRoot::root_element(&first.window).query_descendants().match_accessible_role(Role::Checkbox).find_all();

@@ -136,3 +136,13 @@ fn a_short_bright_run_is_not_taken_for_a_scratch_all_along_the_film() {
     // Twin: counted with what its bright cuts lend around them, a shorter run would pass.
     assert!((14..36).any(|n| !long(n) && (solid(&gains(n)) + 2 * AROUND) as f64 >= LONG * 72.0));
 }
+
+#[test]
+fn a_click_on_the_end_a_stretch_is_carried_to_follows_nothing() {
+    let near = over(1500.0..2000.0);
+    let hurt = film(false, &[(&near, 0.3)]);
+    let path = traced(&hurt, 1700.0, drifting(1700.0), asked(0.5)).unwrap().points;
+    let (x, y) = path[path.len() - 1];
+    assert_eq!(x, WIDTH as f64);
+    assert!(traced(&hurt, 2370.0, y, asked(1.0)).is_none());
+}

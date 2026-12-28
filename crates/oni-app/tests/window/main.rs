@@ -42,6 +42,8 @@ mod scratch_film;
 mod scratch_part;
 mod scratch_view;
 mod scratches;
+mod hairs;
+mod hairs_panel;
 mod flat_drag;
 mod dedust_turn;
 mod collection;

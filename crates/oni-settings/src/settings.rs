@@ -68,7 +68,7 @@ pub struct PipelineSettings {
     #[serde(rename = "flatField")]
     pub flat_field: FlatField,
     pub corrections: Vec<Correction>,
-    /// The long scratches repaired on this scan, under its dust; unwritten on a photo with none.
+    /// The long scratches and hairs repaired on this scan, under its dust; unwritten on a photo with none.
     #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub scratches: Vec<Scratch>,
     /// The clear film's light in this photo's decode, picked for its scratches on a roll with no film base: it moves no

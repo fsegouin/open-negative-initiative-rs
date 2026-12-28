@@ -84,11 +84,24 @@ pub(crate) fn a_black_and_white_roll_with_no_base_picks_its_clear_film_in_the_to
     rig.until("the step undone", Duration::from_secs(30), || dithered(&pixels(), &seen));
     assert_eq!(saved(), before);
 
-    key();
+    // Armed from the keyboard.
+    let on_key = || {
+        for _ in 0..120 {
+            rig.key("\t");
+            if common::focused_label(w) == "PICK CLEAR FILM" {
+                break;
+            }
+        }
+        assert!(common::focused_label(w) == "PICK CLEAR FILM" && !w.get_keys_focused());
+    };
+    on_key();
+    rig.key(" ");
+    assert!(t.get_film_armed());
     rig.settle();
     println!("shot {}", rig.shot("scratch_film_armed").display());
     click(700.0, clear);
     rig.until("the clear film picked", Duration::from_secs(60), || t.get_film_picked());
+    assert!(w.get_keys_focused(), "the click on the photo gave it the keyboard before the key moved under REPAIR");
     let light = saved().clear_film.expect("the clear film's light");
     assert!(light.iter().zip(base).all(|(l, b)| (l / b - 1.0).abs() < 0.03), "{light:?} for {base:?}");
     // Twin: one grey for the three channels would be off on two of them.
@@ -114,8 +127,14 @@ pub(crate) fn a_black_and_white_roll_with_no_base_picks_its_clear_film_in_the_to
     // Each is a step of its own: the repair undone, then the pick.
     ctl.act(Act::Undo);
     assert_eq!((saved().scratches.len(), saved().clear_film), (0, Some(light)));
+    on_key();
     ctl.act(Act::Undo);
     rig.until("the pick undone", Duration::from_secs(30), || !t.get_film_picked());
+    // The key moved back over REPAIR with the keyboard on it: the next key pressed finds the photo's.
+    rig.settle();
+    assert!(!w.get_keys_focused());
+    oni_app::outside::keyed(w.window(), || w.invoke_refocus());
+    assert!(w.get_keys_focused());
     assert_eq!(saved(), before);
     ctl.act(Act::Redo);
     rig.until("the pick again", Duration::from_secs(30), || t.get_film_picked());

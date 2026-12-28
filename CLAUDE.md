@@ -263,6 +263,16 @@ the code; a costly trap keeps its constraint and its number in two lines.
   (`scratch::base::measured`). A clear film too is light in one reading: it reaches the frames read alike, and a camera matrix or source
   encoding changed has it read again behind the hand, in the same step (`scratching::reread`);
   one repair is made whole, then cut into parts laid as patches with no feather, which would fade them at the scan's edge, under the dust (`PipelineSettings::repairs`, what every reader of patches walks).
+- **A hair is given its light back, never filled** (Scratches' Hair side, sidecar format 10098): it blocks light where a scratch lets it
+  through, a share read against the film either side of it (`oni_measure::hair`), so it asks for no film base and serves slides too. A
+  scratch that scatters light blocks it as well and goes there: light on a print from a negative, dark on a slide. A click is followed two
+  ways, by its bends (`follow`) and as a nearly straight line read on long pieces (`straight`), and the path that holds more evidence is
+  kept, the one the click lies on where two lines cross; the straight one only where it would show by itself at rest, or a speck would send
+  a line over bare film: a faint line loses the first way within a hundred pixels, a curved hair the second. Both strengths read on one
+  scale, so Sensitivity means the same for either. A repair reads the film about its parts alone: the box of a long line aslant is mostly
+  film it never looks at. Nothing finds one on its own: a thin line of the picture looks like one, and the path shown before Repair is the
+  guard. A stretch past 1.8 of natural log light holds no film to give back: it is left as scanned and the tool points to De-dust. It stands
+  in the scratches' list (`Scratch::hair`), so each is measured over the repairs before it and named under them, whichever kind.
 - **A dust patch lies on the decoded scan**, before the capture's exposure and the flat-field, and its file names the
   file's reading and the scratches repaired under it (`PatchKey::under`): a gain slider never drops or re-heals a patch, which
   takes the gain of where it lies; a scratch's part is named after those repaired before it, and measured over their repair.
@@ -318,8 +328,8 @@ arrives by updating that copy, never from the system.
   change, run `cargo hakari generate && cargo hakari manage-deps`. The phone-link crates stay outside it.
 - **Dev and test builds read the interface at run time** (Slint's live preview, set by `oni-ui/build.rs` for
   the `debug` profile): `oni-ui` is a thin layer compiled in seconds, a `.slint` edit reaches a window
-  check in about 15 s; each window check compiles the interface again, 3 s. Its `@tr` texts stay English, so a French
-  look is judged on the app profile. `--profile app` and `--release` compile the interface (about 12 min).
+  check in about 15 s; each window check compiles the interface again, 3 s. Its `@tr` texts follow the language
+  picked, so a French look is judged there too. `--profile app` and `--release` compile the interface (about 12 min).
 - **An interface edit needs no build in `scripts/live`**: the app reads the `.slint` files at launch and
   reloads them on each save (Slint's live preview), in `target/live`.
 - **The design system is seen in the 2.5D lab** (`scripts/ds-lab`, `crates/oni-ui/lab`), never in the app:
@@ -328,8 +338,8 @@ arrives by updating that copy, never from the system.
   relinks in seconds. `--release` stays the shipped build. Debug objects are not kept (`split-debuginfo
   = "off"`), so `target/` holds what is linked and nothing older. The window checks are one binary (`tests/window`) that runs each
   check in a process of its own, as Slint takes one platform a process and a check's workers outlive its shell: one a
-  core, the longest on the last run first (`target/tmp/window-timings.tsv`), 303 checks in 540 to 580 s. A check mostly
-  waits: a `settle` is 900 ms of real time, the springs running on the real clock. Never wait on a build: work on
+  core, twelve at most, the longest on the last run first (`target/tmp/window-timings.tsv`), 303 checks in 540 to 580 s. A
+  check mostly waits: a `settle` is 900 ms of real time, the springs running on the real clock. Never wait on a build: work on
   the next package while one builds.
 
 - **Where the Xcode licence is not accepted**, the `/usr/bin` shims (`cc`, `clang`, `ar`, `git`) refuse to

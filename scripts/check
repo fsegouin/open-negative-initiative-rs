@@ -15,6 +15,11 @@ if [ "${PIPESTATUS[0]}" -ne 0 ]; then
     exit 1
 fi
 
+if [ ! -s "$out/bins" ]; then
+    echo "no test binary chosen"
+    exit 1
+fi
+
 # One binary: its output into its own log, its verdict into a marker the summary reads, its seconds into the
 # timings. A binary still running after ONI_CHECK_LIMIT seconds (1800: the window checks take 10 minutes on a busy
 # Mac) is stopped and fails, so a hang never holds the loop.
@@ -49,7 +54,22 @@ while IFS=$'\t' read -r exe _; do
     if [ ! -e "$log.ok" ]; then
         failed=$((failed + 1))
         echo "=== FAILED $(basename "$exe")"
-        grep -vE '^(test .* \.\.\. ok|running [0-9]+ tests?|\.+)$' "$log" | tail -40
+        # What each failed check said, then their names; a binary that died before its verdict shows its last lines.
+        if grep -q '^failures:$' "$log"; then
+            # One that never panicked, stopped by a signal, shows its last lines.
+            sed -n '/^failures:$/,$p' "$log" | grep -vE '^info: ' | awk '
+                function rest() { if (!said) for (i = n > 10 ? n - 9 : 1; i <= n; i++) print last[i]; n = 0; said = 1; in_ = 0 }
+                /^---- .* stdout ----$/ { rest(); print; in_ = 1; said = 0; next }
+                /^failures:$|^test result/ { rest() }
+                !in_ { if (/^test result|^    [a-z0-9_:]+$/) print; next }
+                /panicked at|^Error: / { said = 1 }
+                said { print; next }
+                NF { last[++n] = $0 }
+                END { rest() }
+            '
+        else
+            grep -vE '^(test .* \.\.\. ok|running [0-9]+ tests?|\.+)$' "$log" | tail -40
+        fi
     fi
 done <"$out/bins"
 # A check that returns early on a missing fixture or GPU passes: its own line says so, read off the

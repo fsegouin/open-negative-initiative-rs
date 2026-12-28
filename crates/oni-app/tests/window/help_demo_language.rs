@@ -60,7 +60,7 @@ pub(crate) fn a_worded_demo_plays_in_the_app_s_language() {
         rig.settle();
         let _ = rig.drawn();
     }
-    // The interface's own words stay English in a check's build; translated, the note changed and closed it.
+    // The note's words follow the language, which closes a card standing: it is opened again.
     if common::placed(w, i_slint_backend_testing::AccessibleRole::Groupbox, "Help on Film Type").is_empty() {
         press_help(rig, w, "Film Type");
     }

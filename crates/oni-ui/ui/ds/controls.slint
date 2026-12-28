@@ -111,6 +111,8 @@ export component Toggle inherits HorizontalLayout {
             accessible-checkable: true;
             accessible-checked: root.on;
             accessible-label: root.label;
+            accessible-enabled: root.enabled;
+            accessible-action-default => { if (root.enabled) { root.flip(); } }
             // A hollow cut to the canvas as the tab bar's, never a slider's grey rail, lit up to the knob.
             Inward {
                 y: (parent.height - self.height) / 2;

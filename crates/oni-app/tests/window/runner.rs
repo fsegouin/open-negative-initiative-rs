@@ -8,11 +8,11 @@ use std::process::Command;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-/// One check a core by default: a check mostly waits on its springs, its renders and the interface's compile, so twelve
-/// at once took 540 s where eight took 680 and six 770 (M2 Max, 303 checks).
+/// One check a core by default, twelve at most, as more fail from load: a check mostly waits on its springs, its renders
+/// and the interface's compile, so twelve at once took 540 s where eight took 680 (M2 Max, 303 checks).
 fn jobs() -> usize {
-    let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
-    std::env::var("ONI_JOBS").ok().and_then(|j| j.parse().ok()).unwrap_or(cores)
+    let cores = std::thread::available_parallelism().map_or(4, |n| n.get()).min(12);
+    std::env::var("ONI_JOBS").ok().and_then(|j| j.parse().ok()).filter(|jobs| *jobs > 0).unwrap_or(cores)
 }
 
 pub fn run(checks: &[(&str, fn())]) {
@@ -57,20 +57,21 @@ pub fn run(checks: &[(&str, fn())]) {
                     let mut stdout = std::io::stdout().lock();
                     let verdict = if out.status.success() { "ok" } else { "FAILED" };
                     let _ = writeln!(stdout, "test {name} ... {verdict}");
-                    if shown || !out.status.success() {
-                        let _ = stdout.write_all(&out.stdout);
-                        let _ = stdout.write_all(&out.stderr);
-                    } else {
+                    if shown && out.status.success() {
+                        let _ = stdout.write_all(&[&out.stdout[..], &out.stderr].concat());
+                    } else if out.status.success() {
                         let _ = stdout.write_all(&skips(name, &out.stdout, &out.stderr));
                     }
                     if !out.status.success() {
-                        failed.lock().unwrap().push(name);
+                        // A check a signal stopped says nothing of it itself.
+                        failed.lock().unwrap().push((name, [out.stdout, out.stderr, format!("\n{}\n", out.status).into_bytes()].concat()));
                     }
                 }
             });
         }
     });
     let mut taken = taken.into_inner().unwrap();
+    assert_eq!(taken.len(), chosen.len(), "every chosen check ran");
     timings.extend(taken.iter().map(|(n, t)| (n.to_string(), *t)));
     let lines: String = timings.iter().map(|(n, t)| format!("{t:.1}\t{n}\n")).collect();
     let _ = std::fs::write(timings_file(), lines);
@@ -78,6 +79,13 @@ pub fn run(checks: &[(&str, fn())]) {
     println!("\nslowest checks:");
     taken.iter().take(10).for_each(|(n, t)| println!("    {t:6.1} s  {n}"));
     let failed = failed.into_inner().unwrap();
+    // Together after every other line, as libtest writes them, so `scripts/check` finds what each one said.
+    if !failed.is_empty() {
+        println!("\nfailures:");
+    }
+    for (name, out) in &failed {
+        println!("\n---- {name} stdout ----\n{}", String::from_utf8_lossy(out));
+    }
     let verdict = if failed.is_empty() { "ok" } else { "FAILED" };
     println!(
         "\ntest result: {verdict}. {} passed; {} failed; 0 ignored; 0 measured; {} filtered out; finished in {:.2}s\n",
@@ -87,7 +95,7 @@ pub fn run(checks: &[(&str, fn())]) {
         started.elapsed().as_secs_f64()
     );
     if !failed.is_empty() {
-        failed.iter().for_each(|n| println!("    {n}"));
+        failed.iter().for_each(|(n, _)| println!("    {n}"));
         std::process::exit(101);
     }
 }

@@ -266,3 +266,13 @@ pub(crate) fn a_slider_tells_its_double_click_on_its_name_and_its_typed_value_an
     hover(p.get_value_x(), p.get_bare_y());
     assert!(!tip.get_shown(), "beside: {}", tip.get_text());
 }
+
+pub(crate) fn a_switch_answers_an_assistive_press() {
+    let (rig, p) = probe();
+    let checkbox = i_slint_backend_testing::AccessibleRole::Checkbox;
+    let switch = || i_slint_backend_testing::ElementHandle::find_by_accessible_label(&p, "Switch").find(|e| e.accessible_role() == Some(checkbox)).expect("the switch");
+    assert!(!p.get_on() && switch().accessible_enabled() == Some(true));
+    switch().invoke_accessible_default_action();
+    rig.pump();
+    assert!(p.get_on() && switch().accessible_checked() == Some(true));
+}
