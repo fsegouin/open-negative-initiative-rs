@@ -100,7 +100,7 @@ impl Ctl {
         self.refocus();
         match presets::save(&preset, &self.presets_folder()) {
             Ok(()) => self.reload_presets(),
-            Err(e) => self.say(&e.to_string()),
+            Err(e) => self.preset_unsaved(tr("Something Went Wrong"), &e),
         }
         self.publish_bar();
     }

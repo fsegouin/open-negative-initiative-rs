@@ -130,7 +130,9 @@ export component Panel inherits Surface {
             vertical-stretch: 1;
             clip: true;
             property <int> page: PanelState.tab == PanelTab.roll ? 0 : PanelState.tab == PanelTab.color ? 1 : PanelState.tab == PanelTab.details ? 2 : -1;
-            property <int> was: self.page;
+            // The page before, laid once: a binding would already read the new one as it changes.
+            property <int> was;
+            init => { self.was = self.page; }
             // Where the pane comes in from, and when, on the animation clock: `Ease.lively` read off it.
             property <length> enter;
             property <duration> began;

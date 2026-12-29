@@ -19,7 +19,7 @@ impl Engine {
         }
         let e = picture.extent();
         let k = ZoneCells::new([e.x, e.y], [e.w, e.h], screen.matrix(), screen.back());
-        let cells = self.graph.render(&Image::new(&picture).then(ZoneSums(k)), Rect::new(0, 0, k.grid[0], k.grid[1]), None).map_err(|e| e.to_string())?;
+        let cells = self.graph.render(&Image::new(&picture).then(ZoneSums(k)), Rect::new(0, 0, k.grid[0], k.grid[1]), None).map_err(undrawn)?;
         // The print's ends as the output clip lays them, through the same proof: no tone lies past them.
         let ends = oni_pipeline::paper::ends(settings);
         let [black, white] = self.proof.lights(settings, [ends.black, ends.white]);

@@ -75,7 +75,7 @@ impl Photo {
         if !path.is_file() {
             return Err(format!("{} is missing: mount it or point ONI_DEMO_PHOTO at it", path.display()));
         }
-        let device = Device::open()?;
+        let device = Device::open().map_err(|e| e.to_string())?;
         Ok(Photo { engine: Engine::on(&device), path: path.to_path_buf(), preview: None, full: None })
     }
 

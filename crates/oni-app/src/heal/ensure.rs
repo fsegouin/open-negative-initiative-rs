@@ -41,7 +41,7 @@ pub fn ensure(engine: &Shared, full: &Source, caches: &Path, skip: &mut HashSet<
         // The dust is copied from film whose scratches are repaired: theirs are made first.
         if let Some(at) = scratch(caches, &settings, skip) {
             let one = &settings.scratches[at];
-            match repaired(engine, full, &settings, at, caches, skip) {
+            match caught(|| repaired(engine, full, &settings, at, caches, skip)) {
                 Ok(made) => made.into_iter().for_each(|key| each(Ok((key, false, (0.0, 0.0))))),
                 Err(e) => {
                     for key in one.parts().map(|part| PatchKey::of(&settings, &part)) {
@@ -54,12 +54,17 @@ pub fn ensure(engine: &Shared, full: &Source, caches: &Path, skip: &mut HashSet<
         }
         let cs = &settings.corrections;
         let Some(k) = super::next(cs, &pending(caches, &settings, skip), f64::from(scan.w), f64::from(scan.h)) else { break };
-        let made = generated(engine, full, &settings, &cs[k], caches).map_err(|e| (PatchKey::of(&settings, &cs[k]), e));
+        let made = caught(|| generated(engine, full, &settings, &cs[k], caches)).map_err(|e| (PatchKey::of(&settings, &cs[k]), e));
         if let Err((key, _)) = &made {
             skip.insert(*key);
         }
         each(made);
     }
+}
+
+/// `make`, a panic told as its failure: its patch is tried once, and the others are made all the same.
+fn caught<T>(make: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    oni_settings::threads::caught(make).unwrap_or_else(|| Err("the patch's making panicked".into()))
 }
 
 /// The scratch at `at` repaired whole on the decoded scan, over the repairs of those before it, each of its parts' patches

@@ -1,18 +1,29 @@
 //! The one landing of a sidecar's settings, whichever thread lays them: a writer's, a gesture's thread, or a write made
 //! on the spot.
 
-use super::{Answer, Inner, Outcome, Snapshot, Volume, lock, stamp};
+use super::{Answer, Inner, Outcome, Queue, Snapshot, Volume, lock, stamp};
 use crate::sidecar::{Error, WriteOptions, held, pending};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, PoisonError};
 use std::time::Instant;
 
+/// What a write that panicked says, the export's sentence, so the catalogues hold it: they read no text of this crate.
+/// The panic's own words go to the log.
+const UNWRITTEN: &str = "The file could not be written.";
+
 /// `snapshot` laid as a writer lays it: a photo at rest seeds no sidecar, and a refusal is said in the disk's words.
 pub fn land(snapshot: &Snapshot) -> Outcome {
+    land_said(snapshot, &Error::to_string)
+}
+
+/// `land`, a refusal said in the words `said` gives it: the host's, in the reader's language.
+pub fn land_said(snapshot: &Snapshot, said: &dyn Fn(&Error) -> String) -> Outcome {
     match lay(snapshot, WriteOptions::default(), false) {
         Ok(outcome) => outcome,
         Err(Error::Unreachable) => Outcome::Away,
-        Err(e) => Outcome::Refused(e.to_string()),
+        Err(e) => Outcome::Refused(said(&e)),
     }
 }
 
@@ -44,17 +55,34 @@ pub(super) fn serve(inner: &Arc<Inner>, volume: &Volume) {
     loop {
         let (original, since) = {
             let mut queue = lock(&volume.queue);
-            while queue.originals.is_empty() {
+            loop {
+                if let Some(next) = next(&mut queue) {
+                    break next;
+                }
                 queue = volume.moved.wait(queue).unwrap_or_else(PoisonError::into_inner);
             }
-            let original = queue.originals.pop_front().expect("an original waits");
-            // Under way as it leaves the queue, under the same lock: a drain reading the queue never misses it.
-            let since = Instant::now();
-            queue.laying.push((since, original.clone()));
-            (original, since)
         };
         landed_one(inner, volume, &original, since);
     }
+}
+
+/// The writes waiting on a volume the system gave no thread laid on this one, those posted again meanwhile included: none
+/// waits where nobody takes it.
+pub(super) fn unserved(inner: &Arc<Inner>, volume: &Volume) {
+    while !volume.served.load(Ordering::Relaxed) {
+        // Bound first: the queue's lock is let go before the write, which takes it.
+        let next = next(&mut lock(&volume.queue));
+        let Some((original, since)) = next else { return };
+        landed_one(inner, volume, &original, since);
+    }
+}
+
+/// The write waiting first, under way as it leaves the queue, under the same lock: a drain reading the queue never misses it.
+fn next(queue: &mut Queue) -> Option<(PathBuf, Instant)> {
+    let original = queue.originals.pop_front()?;
+    let since = Instant::now();
+    queue.laying.push((since, original.clone()));
+    Some((original, since))
 }
 
 /// `original` counted under way on `volume` from now, as this thread lays it; when it began.
@@ -72,7 +100,8 @@ pub(super) fn landed_one(inner: &Arc<Inner>, volume: &Volume, original: &Path, s
         ended_on(volume, original, since);
         return None;
     };
-    let outcome = (inner.disk)(&snapshot);
+    // A panic refuses its own write alone: its thread lays every other write of the volume, and waits stand on this one's end.
+    let outcome = catch_unwind(AssertUnwindSafe(|| (inner.disk)(&snapshot))).unwrap_or_else(|_| Outcome::Refused(UNWRITTEN.to_owned()));
     // The answer waits before the write ends, so one who waited on it finds it; one the hand dropped or a move took
     // elsewhere meanwhile answers none.
     let mut answers = lock(&inner.answers);

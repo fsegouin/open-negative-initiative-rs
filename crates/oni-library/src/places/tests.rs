@@ -151,3 +151,35 @@ fn a_case_only_rename_outside_oni_keeps_the_library_s_folder() {
     // Twin: compared byte for byte, the favourite names neither the row nor the photo.
     assert!(starred != row && !image.starts_with(&format!("{starred}/")));
 }
+
+/// Refused its threads, the pool reads and lands every folder before it returns; refused its landing alone, each folder
+/// lands from its own thread, so one stuck in its disk holds neither the others nor who asked.
+#[test]
+fn folders_whose_threads_are_refused_still_land() {
+    use oni_settings::threads;
+    let landed = |folder: &'static str| {
+        let (send, landed) = mpsc::channel();
+        let (release, stuck) = mpsc::channel::<()>();
+        let stuck = Mutex::new(stuck);
+        let read = move |f: &str| if f == folder { stuck.lock().unwrap().recv().is_ok() } else { true };
+        read_apart(strings(&["/a", "/b", "/c"]), 2, Duration::from_millis(50), read, move |batch| {
+            batch.into_iter().for_each(|(f, _)| send.send((f, std::thread::current().id())).unwrap());
+        });
+        (landed, release)
+    };
+    let here = std::thread::current().id();
+    let refusing = threads::refuse(|_| true);
+    let (all, _release) = landed("none");
+    let all: Vec<_> = all.try_iter().collect();
+    assert_eq!(all, strings(&["/a", "/b", "/c"]).into_iter().map(|f| (f, here)).collect::<Vec<_>>());
+    drop(refusing);
+    let _refusing = threads::refuse(|name| name == "landing");
+    let (others, release) = landed("/a");
+    let mut two = [others.recv_timeout(Duration::from_secs(10)).unwrap().0, others.recv_timeout(Duration::from_secs(10)).unwrap().0];
+    two.sort();
+    assert_eq!(two, ["/b", "/c"]);
+    // Twin: the folder stuck in its disk lands only once it answers.
+    assert!(others.recv_timeout(Duration::from_millis(100)).is_err());
+    release.send(()).unwrap();
+    assert_eq!(others.recv_timeout(Duration::from_secs(10)).unwrap().0, "/a");
+}

@@ -131,7 +131,7 @@ fn today() -> (i32, u32, u32) {
 /// The default reporter: a JSON post to the site's `/report`, as `BugReport.send` makes it.
 pub fn post(message: &str, log: Option<String>) -> Result<(), String> {
     let body = report::body(message, env!("CARGO_PKG_VERSION"), log.as_deref());
-    let code = crate::web::post_json(report::ENDPOINT, body)?;
+    let code = crate::web::post_json(report::ENDPOINT, body).map_err(|why| tr!("The report was not sent: {error}.", error = why))?;
     if (200..300).contains(&code) { Ok(()) } else { Err(report::failure(code)) }
 }
 
@@ -230,7 +230,7 @@ impl Ctl {
             s.preferences.set(SEEN_KEY, seen.into())
         };
         if let Err(e) = written {
-            self.say(&tr!("The note cannot be marked read: {error}", error = e));
+            self.say(&tr!("The note cannot be marked read: {error}", error = oni_library::refusal::cause_alone(&e)));
         }
     }
 
@@ -242,7 +242,7 @@ impl Ctl {
             s.preferences.set(SEEN_KEY, serde_json::Value::Array(Vec::new()))
         };
         if let Err(e) = removed {
-            self.say(&tr!("The notes cannot be shown again: {error}", error = e));
+            self.say(&tr!("The notes cannot be shown again: {error}", error = oni_library::refusal::cause_alone(&e)));
         }
         self.publish_news();
     }
@@ -330,7 +330,7 @@ impl Ctl {
                         return;
                     }
                     let (weak, tail, reading, log) = (weak.clone(), tail.clone(), reading.clone(), log.clone());
-                    std::thread::spawn(move || {
+                    oni_settings::threads::run("console", move || {
                         crate::timing::flush();
                         let text = tail.lock().ok().and_then(|mut t| t.follow(&log).then(|| t.text()));
                         let blocks = crate::watchdog::blocks() as i32;

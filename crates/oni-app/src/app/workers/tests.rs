@@ -99,3 +99,70 @@ fn an_idle_painters_engine_once_trimmed_holds_no_texture_of_a_photo() {
     assert!(held > 1 << 20, "twin: the textures a thumbnail leaves went unseen ({held} bytes)");
     assert!(left < 256 << 10, "an idle painter's engine still holds {left} bytes");
 }
+
+/// A thumbnail whose settings the disk keeps from ONI says a read was refused.
+#[cfg(unix)]
+#[test]
+fn a_thumbnail_whose_settings_cannot_be_read_does_not_speak_of_a_write() {
+    use std::os::unix::fs::PermissionsExt;
+    let Ok(device) = Device::open() else {
+        eprintln!("no adapter: the thumbnail's refusal is not exercised");
+        return;
+    };
+    let dir = oni_fixtures::scratch("thumbnail-unread");
+    let photo = dir.join("A.tif");
+    let side = oni_settings::sidecar::url_for(&photo);
+    std::fs::write(&photo, b"").unwrap();
+    std::fs::write(&side, b"{}").unwrap();
+    std::fs::set_permissions(&side, std::fs::Permissions::from_mode(0o000)).unwrap();
+    // Root reads through any mode: the check has nothing to see there.
+    if std::fs::read(&side).is_ok() {
+        return;
+    }
+    let previews = Arc::new(Mutex::new(Previews::default()));
+    let refused = drawn(&Engine::shared(&device), &previews, &photo.to_string_lossy(), Screen::Srgb, 0, (dir.as_path(), "key"));
+    assert_eq!(refused.err().as_deref(), Some("ONI is not allowed to read it"));
+    // Twin: the words of a save refused by the same disk.
+    let read = oni_settings::sidecar::read(&photo, false).err().unwrap();
+    assert!(oni_library::refusal::said(&read).contains("written"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A tile whose drawing panics is told as not drawn, and the next is drawn on an engine made anew.
+#[test]
+fn a_tile_that_panics_ends_alone_and_its_engine_serves_the_next_draw() {
+    let Ok(device) = Device::open() else {
+        eprintln!("no adapter: a tile's panic is not exercised");
+        return;
+    };
+    let make = || Engine::shared(&device);
+    let failing = |engine: &Shared| -> Result<(), String> {
+        let _held = engine.lock()?;
+        panic!("the drawing fails");
+    };
+    let draws = |engine: &Shared| engine.lock().map(|_| ());
+    let mut engine = None;
+    assert_eq!(tile_on(&mut engine, make, failing), Err("the image could not be drawn".into()));
+    assert_eq!(tile_on(&mut engine, make, draws), Ok(()));
+    // The engine the panic was met on, held elsewhere too, draws again.
+    let shared = make();
+    assert_eq!(tile_on(&mut Some(shared.clone()), make, failing), Err("the image could not be drawn".into()));
+    assert_eq!(draws(&shared), Ok(()));
+}
+
+#[test]
+fn a_thumbnail_file_whose_read_panics_leaves_the_others_read() {
+    let asked = || {
+        let (tx, rx) = mpsc::channel();
+        ["a", "b", "c"].into_iter().for_each(|f| tx.send(f.to_string()).unwrap());
+        rx
+    };
+    let mut read = Vec::new();
+    latest_first(&asked(), |f| {
+        assert_ne!(f, "b", "the file fails");
+        read.push(f);
+    });
+    assert_eq!(read, ["c", "a"], "the latest asked first");
+    // Twin: read bare, the file that fails ends the thread.
+    assert!(std::thread::spawn(move || asked().into_iter().for_each(|f| assert_ne!(f, "b"))).join().is_err());
+}

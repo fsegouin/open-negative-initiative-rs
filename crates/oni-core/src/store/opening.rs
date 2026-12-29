@@ -20,7 +20,7 @@ pub struct Unsaved {
     pub(super) persisted: Option<PipelineSettings>,
     /// The original the edits were made over: another file at its path never takes them.
     pub(super) stamp: Option<Stamp>,
-    /// The refusal, in the disk's words.
+    /// Why the write was refused, in the reader's language.
     pub message: String,
 }
 
@@ -41,7 +41,7 @@ impl Read {
     pub fn of(path: &str, mosaic: bool) -> Read {
         let stamp = stamp(Path::new(path));
         let loaded = match stamp {
-            None => Err(sidecar::Error::Io(std::io::Error::new(std::io::ErrorKind::NotFound, tr(UNREACHABLE)))),
+            None => Err(sidecar::Error::Io(refusal::own(std::io::ErrorKind::NotFound, tr(UNREACHABLE)))),
             Some(_) => sidecar::read(Path::new(path), mosaic),
         };
         Read { stamp, mosaic, loaded, posted: None }
@@ -52,6 +52,11 @@ impl Read {
     pub fn watched(path: &str, mosaic: bool, posted: sidecar::pending::Watch) -> Read {
         Read { posted: Some(posted), ..Read::of(path, mosaic) }
     }
+}
+
+/// `sidecar::flushed`, its refusal in the reader's language.
+fn written(settings: &PipelineSettings, original: &Path, persisted: Option<&PipelineSettings>, writable: bool) -> Option<String> {
+    sidecar::flushed(settings, original, persisted, writable).err().map(|e| refusal::said(&e))
 }
 
 impl EditorStore {
@@ -210,7 +215,7 @@ impl EditorStore {
             let failure = match stamp(Path::new(&u.path)) {
                 None => Some(tr(UNSEEN).to_string()),
                 Some(now) if Some(now) != u.stamp => Some(tr(ANOTHER).to_string()),
-                Some(_) => sidecar::flush(&u.settings, Some(Path::new(&u.path)), u.persisted.as_ref(), true),
+                Some(_) => written(&u.settings, Path::new(&u.path), u.persisted.as_ref(), true),
             };
             if let Some(m) = &failure {
                 refused.get_or_insert_with(|| m.clone());
@@ -260,7 +265,7 @@ impl EditorStore {
         let failure = if another {
             (open.persisted.as_ref() != Some(&self.settings)).then(|| tr(ANOTHER).to_string())
         } else {
-            sidecar::flush(&self.settings, Some(Path::new(&open.path)), open.persisted.as_ref(), open.writable)
+            written(&self.settings, Path::new(&open.path), open.persisted.as_ref(), open.writable)
         };
         if failure.is_none() && open.writable && sidecar::should_write(&self.settings, Path::new(&open.path)) {
             self.open.as_mut().expect("open frame").persisted = Some(self.settings.clone());

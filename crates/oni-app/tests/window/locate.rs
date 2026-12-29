@@ -18,10 +18,10 @@ use std::time::Duration;
 
 use crate::common;
 
-struct Disk {
-    root: PathBuf,
+pub(crate) struct Disk {
+    pub(crate) root: PathBuf,
     support: PathBuf,
-    computer: Computer,
+    pub(crate) computer: Computer,
 }
 
 /// A home and a volumes folder in the check's own scratch, a still TIFF of its own tone at each file.
@@ -41,7 +41,7 @@ fn disk(label: &str, files: &[&str]) -> Disk {
 }
 
 impl Disk {
-    fn launch(&self, gpu: &oni_app::render::Device, picked: Rc<RefCell<Option<PathBuf>>>, identify: places::Identify) -> Shell {
+    pub(crate) fn launch(&self, gpu: &oni_app::render::Device, picked: Rc<RefCell<Option<PathBuf>>>, identify: places::Identify) -> Shell {
         let store = EditorStore::new(Archive::new(Vec::new(), oni_decode::decodes_via_mosaic));
         let options = Options {
             support: self.support.clone(),
@@ -79,14 +79,14 @@ fn rig() -> common::Rig {
     rig
 }
 
-fn opened(rig: &common::Rig, shell: &Shell, folder: &str) {
+pub(crate) fn opened(rig: &common::Rig, shell: &Shell, folder: &str) {
     shell.open_folder(Path::new(folder));
     let ctl = shell.ctl.clone();
     rig.until("the folder read", Duration::from_secs(30), || ctl.state.borrow().opened() == Some(folder) && ctl.state.borrow().read_done());
 }
 
 /// The banner: its title, its words and its keys.
-fn banner(shell: &Shell) -> Option<(String, String, Vec<String>)> {
+pub(crate) fn banner(shell: &Shell) -> Option<(String, String, Vec<String>)> {
     let l = shell.window.global::<Library>();
     let keys = l.get_banner_keys();
     l.get_banner_shown().then(|| (l.get_banner_title().to_string(), l.get_banner_message().to_string(), (0..keys.row_count()).filter_map(|i| keys.row_data(i)).map(|k| k.to_string()).collect()))
@@ -327,7 +327,7 @@ pub(crate) fn forget_says_an_index_it_cannot_open() {
 }
 
 /// Each volume of `computer` named by the UUID `uuids` gives its folder's name, as `getattrlist` would.
-fn fake(computer: &Computer, uuids: &'static [(&'static str, &'static str)]) -> places::Identify {
+pub(crate) fn fake(computer: &Computer, uuids: &'static [(&'static str, &'static str)]) -> places::Identify {
     let computer = computer.clone();
     Arc::new(move |path: &str| {
         let root = computer.volume_root(path)?;
@@ -337,7 +337,7 @@ fn fake(computer: &Computer, uuids: &'static [(&'static str, &'static str)]) -> 
 }
 
 /// The T7 known by its UUID, a library folder on it, then the disk remounted as "T7 1".
-fn remounted(label: &str) -> (Disk, String) {
+pub(crate) fn remounted(label: &str) -> (Disk, String) {
     let d = disk(label, &["Volumes/T7/Scans/A.tif", "Volumes/T7/Scans/B.tif"]);
     let scans = d.path("Volumes/T7/Scans");
     let place = Place { path: scans.clone(), volume: Some(Volume { uuid: Some("T7-UUID".into()), mount: d.path("Volumes/T7") }), file_id: None };

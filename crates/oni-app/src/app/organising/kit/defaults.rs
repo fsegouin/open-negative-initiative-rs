@@ -19,7 +19,7 @@ impl Ctl {
             let Some(name) = s.org.kit.kept.of(kind).nth(at).map(|p| p.name.clone()) else { return };
             s.org.collection.toggle_default(gear(kind), &name);
         }
-        self.keep_gear();
+        self.gear_told(self.keep_gear());
         self.publish_kit();
     }
 

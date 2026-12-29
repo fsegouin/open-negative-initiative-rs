@@ -2,6 +2,7 @@
 //! what it is handed in the order handed, so the window hands its work over and never waits on the file.
 
 use super::LibraryIndex;
+use oni_settings::threads::Serving;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Sender};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
@@ -13,13 +14,14 @@ pub type Job = Box<dyn FnOnce(Option<&LibraryIndex>) + Send>;
 /// A thread running what it is handed in the order handed, on what it made first; posting returns at once, and the
 /// thread ends once every handle is gone.
 pub struct Line<S: 'static> {
-    jobs: Option<Sender<Box<dyn FnOnce(Option<&S>) + Send>>>,
+    jobs: Sender<Box<dyn FnOnce(Option<&S>) + Send>>,
+    serving: Arc<Serving>,
     count: Arc<Count>,
 }
 
 impl<S> Clone for Line<S> {
     fn clone(&self) -> Self {
-        Line { jobs: self.jobs.clone(), count: self.count.clone() }
+        Line { jobs: self.jobs.clone(), serving: self.serving.clone(), count: self.count.clone() }
     }
 }
 
@@ -57,7 +59,7 @@ impl<S> Line<S> {
         let (jobs, taken) = mpsc::channel::<Box<dyn FnOnce(Option<&S>) + Send>>();
         let count = Arc::new(Count::default());
         let ending = count.clone();
-        let serving = std::thread::Builder::new().name(name.into()).spawn(move || {
+        let serving = Serving::new(name, move || {
             let state = make();
             for job in taken {
                 ending.lock().running = Some(Instant::now());
@@ -69,18 +71,17 @@ impl<S> Line<S> {
                 ending.ended.notify_all();
             }
         });
-        Line { jobs: serving.is_ok().then_some(jobs), count }
+        serving.begun();
+        Line { jobs, serving: Arc::new(serving), count }
     }
 
-    /// `job` run after every job posted before it, on the line's thread; returns at once. Without the line's thread it
-    /// runs here with nothing.
+    /// `job` run after every job posted before it, on the line's thread; returns at once. While the
+    /// system refuses the line its thread, asked again here, it runs here with nothing.
     pub fn post(&self, job: impl FnOnce(Option<&S>) + Send + 'static) {
         let job: Box<dyn FnOnce(Option<&S>) + Send> = Box::new(job);
+        let begun = self.serving.begun();
         let mut counts = self.count.lock();
-        let refused = match &self.jobs {
-            Some(jobs) => jobs.send(job).err().map(|e| e.0),
-            None => Some(job),
-        };
+        let refused = if begun { self.jobs.send(job).err().map(|e| e.0) } else { Some(job) };
         match refused {
             None => counts.posted += 1,
             Some(job) => {

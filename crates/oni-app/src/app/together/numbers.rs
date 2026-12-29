@@ -17,7 +17,7 @@ impl Ctl {
         self.lay_zones(None);
         self.publish_zones();
         let id = id.clone();
-        std::thread::spawn(move || {
+        oni_settings::threads::run("frame numbers", move || {
             let numbers = ranks(&paths, &folders);
             with_shell(move |c| c.numbers_landed(id, numbers));
         });
@@ -40,7 +40,7 @@ impl Ctl {
         }
         let (Some(band), Some(inks)) = (band, self.inks()) else { return };
         let id = id.clone();
-        std::thread::spawn(move || {
+        oni_settings::threads::run("sheet logo", move || {
             let plate = super::logo::drawn(band, inks.logo);
             let logo = (plate.rgba8(), plate.width, plate.height);
             with_shell(move |c| c.logo_landed(id, logo));

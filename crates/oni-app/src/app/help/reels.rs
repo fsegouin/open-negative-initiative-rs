@@ -1,6 +1,7 @@
 //! The welcome's films (`scripts/welcome-assets`): each gift's take and each screen's demo, a file of WebP frames end
 //! to end and a list of each one's hold and bytes, decoded as it plays, a few frames ahead, off the interface's thread.
 
+use oni_settings::threads;
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
@@ -214,11 +215,12 @@ impl Reel {
     fn start(cut: Cut, bytes: &'static [u8]) -> Option<Reel> {
         let cut = Arc::new(cut);
         let slots = Arc::new((Mutex::new(Slots { ask: None, decoded: Vec::new(), busy: Vec::new(), cost: FIRST_COST, over: false }), Condvar::new()));
-        for _ in 0..decoders() {
+        let begun = (0..decoders()).filter(|_| {
             let (film, shared) = (cut.clone(), slots.clone());
-            std::thread::Builder::new().name("welcome film".into()).spawn(move || decoding(&film, bytes, &shared)).ok()?;
-        }
-        Some(Reel { gift: cut.gift, cut, slots, shown: None, resting: true, begun: false })
+            threads::started("welcome film", move || decoding(&film, bytes, &shared))
+        });
+        // One decoder plays it; a film none decodes is left out.
+        (begun.count() > 0).then(|| Reel { gift: cut.gift, cut, slots, shown: None, resting: true, begun: false })
     }
 
     /// The frame to show at `t` seconds into the film when it differs from the one last given: the frame due if it is

@@ -20,6 +20,8 @@ pub struct Job {
     /// The first file, which the notice's Show in Finder selects in its folder.
     first: PathBuf,
     pub stopping: bool,
+    /// Why what was typed is not kept, the first refusal's: the gear in its collection, or a photo's line in its sidecar.
+    pub(super) unkept: Option<String>,
     pub end: Option<End>,
 }
 
@@ -29,7 +31,11 @@ impl Ctl {
     pub(super) fn job_started(self: &Rc<Self>, destinations: &[PathBuf]) {
         let names = destinations.iter().map(|d| d.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()).collect();
         let first = destinations.first().cloned().unwrap_or_default();
-        self.export.borrow_mut().job = Some(Job { names, first, stopping: false, end: None });
+        {
+            let mut c = self.export.borrow_mut();
+            let unkept = c.gear_unkept.take();
+            c.job = Some(Job { names, first, stopping: false, unkept, end: None });
+        }
         self.leave_export();
         self.publish_export();
     }
@@ -37,7 +43,7 @@ impl Ctl {
     /// The batch ended, stopped or failed: the notice says so, with Show in Finder once a file is
     /// written, and the surface's key is free again.
     pub(super) fn export_ended(self: &Rc<Self>, end: End) {
-        let (done, first) = {
+        let (done, first, unkept) = {
             let mut c = self.export.borrow_mut();
             c.exporting = false;
             if end == End::Stopped {
@@ -46,7 +52,7 @@ impl Ctl {
             let done = c.progress;
             let Some(job) = c.job.as_mut() else { return };
             job.end = Some(end.clone());
-            (done.min(job.names.len()), job.first.clone())
+            (done.min(job.names.len()), job.first.clone(), job.unkept.take())
         };
         // The frames written name their gear now: the Kit's counts follow.
         self.kit_recount();
@@ -56,6 +62,7 @@ impl Ctl {
             End::Stopped => (tr("Export"), trn("Stopped after {n} file was written.", "Stopped after {n} files were written.", done as u64)),
             End::Failed(why) => (tr("Export Failed"), why.clone()),
         };
+        let message = unkept.map_or(message.clone(), |unkept| format!("{message}\n{unkept}"));
         self.told_with(title, &message, (done > 0).then(|| first.to_string_lossy().into_owned()));
         if end == End::Written && done > 0 && self.state.borrow().preferences.export_invite()
             && let Some(w) = self.window()

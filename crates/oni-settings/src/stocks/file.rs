@@ -3,6 +3,7 @@
 
 use crate::film::FilmType;
 use crate::virtual_film::{Balance, FilmEffects, StockReference};
+use super::reason::{Reason, Why};
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 
@@ -219,14 +220,14 @@ struct Head {
 
 /// The file `bytes` hold, or why it is refused: not JSON, a field missing or unknown, a later format, a key or a name
 /// that cannot be stored.
-pub fn read(bytes: &[u8]) -> Result<File, String> {
-    let head: Head = serde_json::from_slice(bytes).map_err(|e| e.to_string())?;
+pub fn read(bytes: &[u8]) -> Result<File, Reason> {
+    let head: Head = serde_json::from_slice(bytes)?;
     if head.format > FORMAT || head.format == 0 {
-        return Err(format!("format {} is not one this ONI reads (it reads {FORMAT})", head.format));
+        return Err(Reason::new(Why::LaterFormat, format!("format {} is not one this ONI reads (it reads {FORMAT})", head.format)));
     }
     let file = match head.oni {
-        Describes::Film => File::Film(serde_json::from_slice(bytes).map_err(|e| e.to_string())?),
-        Describes::Paper => File::Paper(serde_json::from_slice(bytes).map_err(|e| e.to_string())?),
+        Describes::Film => File::Film(serde_json::from_slice(bytes)?),
+        Describes::Paper => File::Paper(serde_json::from_slice(bytes)?),
     };
     file.checked()
 }
@@ -248,7 +249,7 @@ impl File {
         .unwrap_or_default()
     }
 
-    fn checked(self) -> Result<File, String> {
+    fn checked(self) -> Result<File, Reason> {
         match &self {
             File::Film(f) => {
                 named(&f.key, &f.aliases, &f.name)?;
@@ -268,7 +269,7 @@ impl File {
                 if let Some(set) = &f.dye_set {
                     named(&set.key, &set.aliases, "mean")?;
                     if set.mean_of.is_empty() {
-                        return Err("a dye set's mean_of names no film".into());
+                        return Err(Reason::new(Why::EmptyMean, "a dye set's mean_of names no film"));
                     }
                 }
             }
@@ -284,40 +285,40 @@ impl File {
     }
 }
 
-fn block(film: &FilmBlock) -> Result<(), String> {
+fn block(film: &FilmBlock) -> Result<(), Reason> {
     named(&film.key, &film.aliases, "film")?;
     key(&film.dyes)?;
     match film.reference {
-        Some(r) if !r.stops.iter().chain(&r.black).chain(&r.white).all(|v| v.is_finite()) => Err("a reference holding a number that is not finite".into()),
+        Some(r) if !r.stops.iter().chain(&r.black).chain(&r.white).all(|v| v.is_finite()) => Err(Reason::new(Why::Reference, "a reference holding a number that is not finite")),
         _ => Ok(()),
     }
 }
 
-fn named(k: &str, aliases: &[String], name: &str) -> Result<(), String> {
+fn named(k: &str, aliases: &[String], name: &str) -> Result<(), Reason> {
     key(k)?;
     aliases.iter().try_for_each(|a| key(a))?;
     text("name", name)
 }
 
 /// A key a sidecar stores as is: letters, digits and hyphens.
-fn key(k: &str) -> Result<(), String> {
+fn key(k: &str) -> Result<(), Reason> {
     if k.is_empty() || k.len() > 80 || !k.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
-        return Err(format!("the key \"{k}\" holds more than letters, digits and hyphens"));
+        return Err(Reason::new(Why::Key { key: k.into() }, format!("the key \"{k}\" holds more than letters, digits and hyphens")));
     }
     Ok(())
 }
 
-fn text(field: &str, t: &str) -> Result<(), String> {
+fn text(field: &str, t: &str) -> Result<(), Reason> {
     if t.trim().is_empty() || t.len() > 120 {
-        return Err(format!("the {field} is empty or longer than 120 characters"));
+        return Err(Reason::new(Why::Text { field: field.into() }, format!("the {field} is empty or longer than 120 characters")));
     }
     Ok(())
 }
 
 /// A canister's SVG lies beside the file: a bare name, never a path.
-fn canister(name: &str) -> Result<(), String> {
+fn canister(name: &str) -> Result<(), Reason> {
     if !name.ends_with(".svg") || name.contains(['/', '\\']) || name.starts_with('.') {
-        return Err(format!("the canister \"{name}\" is not an SVG's name beside the file"));
+        return Err(Reason::new(Why::Canister { file: name.into() }, format!("the canister \"{name}\" is not an SVG's name beside the file")));
     }
     Ok(())
 }

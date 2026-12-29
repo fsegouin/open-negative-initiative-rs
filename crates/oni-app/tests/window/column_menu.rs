@@ -132,3 +132,22 @@ pub(crate) fn a_column_removed_while_revealed_comes_back_hidden() {
     moved(rig, 700.0, 400.0);
     assert!(!w.get_revealed_panel(), "hidden again, it waits at the edge");
 }
+
+pub(crate) fn the_projects_take_the_gallerys_layout_back_from_a_photo_with_the_library_hidden() {
+    let Some(app) = opened("column-layout") else { return };
+    let common::App { rig, shell, .. } = &app;
+    let (ctl, lib) = (shell.ctl.clone(), shell.window.global::<Library>());
+    lib.set_surface(1);
+    lib.invoke_surface_picked(1);
+    ctl.act(oni_app::Act::HideLibrary);
+    rig.settle();
+    lib.invoke_tree_layout_picked(1);
+    rig.settle();
+    assert_eq!(lib.get_tree_layout(), 1, "twin: beside the photo, the layout picked there");
+    ctl.act(oni_app::Act::ToggleMode);
+    rig.settle();
+    assert_eq!(lib.get_tree_layout(), 0, "in the gallery, its own");
+    ctl.act(oni_app::Act::ToggleMode);
+    rig.settle();
+    assert_eq!(lib.get_tree_layout(), 1, "beside the photo again, the editor's");
+}

@@ -118,38 +118,104 @@ pub fn migrate(legacy: &Path, directory: &Path) -> usize {
 /// `migrate` through its own rename and write, which a check refuses. The list leaves its place in
 /// one rename before any preset is taken, so a refusal later can never bring a taken one back.
 pub(in crate::presets) fn taken_over(legacy: &Path, directory: &Path, rename: &dyn Fn(&Path, &Path) -> io::Result<()>, write: &dyn Fn(&Path, &[u8]) -> io::Result<()>) -> usize {
+    // What an earlier pass could not settle is taken up where it stands, before the list in its place.
+    let mut migrated = staged(legacy).iter().map(|list| settled(list, directory, write)).sum();
     // The first list stays whole as the archive. A later one, written back by a pass or again by an
     // earlier version, is read then removed: the archive keeps the first.
     let archive = beside(legacy, "migrated");
-    let staging = beside(legacy, "taking");
-    let from = if archive.exists() { &staging } else { &archive };
-    if rename(legacy, from).is_err() {
-        return 0;
+    let first = !archive.exists();
+    let from = if first { archive } else { free(legacy) };
+    if rename(legacy, &from).is_err() {
+        return migrated;
     }
-    let list: Vec<Value> = std::fs::read(from).ok().and_then(|d| serde_json::from_slice(&d).ok()).unwrap_or_default();
-    if *from == staging {
-        let _ = std::fs::remove_file(&staging);
+    let Ok(bytes) = std::fs::read(&from) else {
+        // Unread, it goes back to its place for the next pass.
+        let _ = rename(&from, legacy);
+        return migrated;
+    };
+    if !first {
+        return migrated + settled(&from, directory, write);
     }
-    let held: Vec<Id> = load(directory).into_iter().map(|p| p.id).collect();
-    let mut migrated = 0;
-    let mut failed = Vec::new();
-    for element in &list {
-        let Some(preset) = serde_json::to_vec(element).ok().and_then(|b| decode(&b)) else { continue };
-        if held.contains(&preset.id) {
-            continue;
-        }
-        match save(&preset, directory) {
-            Ok(()) => migrated += 1,
-            Err(_) => failed.push(element),
-        }
-    }
-    if !failed.is_empty() {
+    let list = serde_json::from_slice::<Vec<Value>>(&bytes).unwrap_or_default();
+    let taken = shelved(&list, directory);
+    migrated += taken.migrated;
+    if !taken.failed.is_empty()
+        && let Ok(bytes) = serde_json::to_vec(&taken.failed)
+    {
         // A refused write leaves them in the archive alone.
-        if let Ok(bytes) = serde_json::to_vec(&failed) {
-            let _ = write(legacy, &bytes);
-        }
+        let _ = write(legacy, &bytes);
     }
     migrated
+}
+
+/// Takes a later list up where it stands. It goes once each of its presets is on the shelf, else it
+/// keeps those that are not; one that does not read or parse is left as it is.
+fn settled(staged: &Path, directory: &Path, write: &dyn Fn(&Path, &[u8]) -> io::Result<()>) -> usize {
+    let Some(list) = std::fs::read(staged).ok().and_then(|b| serde_json::from_slice::<Vec<Value>>(&b).ok()) else { return 0 };
+    let taken = shelved(&list, directory);
+    let left: Vec<&Value> = taken.failed.into_iter().chain(taken.unknown).collect();
+    if left.is_empty() {
+        let _ = std::fs::remove_file(staged);
+    } else if left.len() < list.len()
+        && let Ok(bytes) = serde_json::to_vec(&left)
+    {
+        // Without the presets taken, or the next pass would bring back one deleted since.
+        let _ = write(staged, &bytes);
+    }
+    taken.migrated
+}
+
+/// What came of a list: the presets saved, those the disk refused, the elements no preset is read from.
+#[derive(Default)]
+struct Shelved<'a> {
+    migrated: usize,
+    failed: Vec<&'a Value>,
+    unknown: Vec<&'a Value>,
+}
+
+/// Saves each preset of a list the shelf does not hold.
+fn shelved<'a>(list: &'a [Value], directory: &Path) -> Shelved<'a> {
+    let held: Vec<Id> = load(directory).into_iter().map(|p| p.id).collect();
+    let mut out = Shelved::default();
+    for element in list {
+        match serde_json::to_vec(element).ok().and_then(|b| decode(&b)) {
+            None => out.unknown.push(element),
+            Some(preset) if held.contains(&preset.id) => {}
+            Some(preset) if save(&preset, directory).is_ok() => out.migrated += 1,
+            Some(_) => out.failed.push(element),
+        }
+    }
+    out
+}
+
+/// A name for a later list where none stands, so it is never written over one still unsettled.
+fn free(legacy: &Path) -> PathBuf {
+    let mut name = beside(legacy, "taking");
+    let mut n = 1;
+    while name.exists() {
+        n += 1;
+        name = beside(legacy, &format!("taking-{n}"));
+    }
+    name
+}
+
+/// The later lists still unsettled.
+fn staged(legacy: &Path) -> Vec<PathBuf> {
+    let taking = beside(legacy, "taking");
+    let (Some(folder), Some(taking)) = (legacy.parent(), taking.file_name().and_then(|n| n.to_str())) else { return Vec::new() };
+    let mut found: Vec<PathBuf> = std::fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| {
+            let name = e.file_name();
+            let rest = name.to_str().and_then(|n| n.strip_prefix(taking));
+            rest.is_some_and(|r| r.is_empty() || r.strip_prefix('-').is_some_and(|n| n.parse::<u32>().is_ok()))
+        })
+        .map(|e| e.path())
+        .collect();
+    found.sort();
+    found
 }
 
 /// `<legacy>.<suffix>`, beside it.

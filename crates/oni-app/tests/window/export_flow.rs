@@ -293,3 +293,35 @@ pub(crate) fn the_estimate_weighs_the_file_the_export_writes() {
     rig.settle();
     let _ = std::fs::remove_dir_all(&root);
 }
+
+pub(crate) fn an_exif_line_the_disk_will_not_keep_is_told_with_the_export() {
+    let root = common::Root::new("export-unkept");
+    let scan = root.scans().join("A.tif");
+    common::linear_tiff(&scan, 96, 64, 0.5);
+    let Some(app) = common::launch(root).show() else { return };
+    let common::App { rig, shell, root, .. } = &app;
+    let ctl = shell.ctl.clone();
+    let (e, told) = (shell.window.global::<Exporting>(), shell.window.global::<Told>());
+    let sidecar = oni_settings::sidecar::url_for(&scan);
+    let exported = |name: &str| {
+        let out = root.join("Out").join(name);
+        std::fs::create_dir_all(out.parent().unwrap()).unwrap();
+        export_card::answer_with(&ctl, Rc::new(move |_| vec![out.clone()]));
+        ctl.enter_export(vec![oni_app::export::Target { path: scan.clone(), settings: Default::default() }]);
+        rig.until("the line", LONG, || export_card::card(&ctl).rows.iter().all(Option::is_some));
+        e.invoke_edited(0, "lens".into(), "Elmarit 28".into());
+        e.invoke_export();
+        rig.until("the export", LONG, || export_card::job::job(&ctl).is_some_and(|j| j.2.is_some()));
+        assert_eq!(export_card::job::job(&ctl), Some((1, 1, Some(End::Written))));
+        let message = told.get_message().to_string();
+        told.invoke_closed();
+        message
+    };
+    // A folder standing where the sidecar goes takes no line; the file is written all the same.
+    std::fs::create_dir_all(&sidecar).unwrap();
+    let message = exported("One.tif");
+    assert!(message.starts_with("1 photo exported\nThe EXIF typed on “A.tif” is not kept: "), "{message}");
+    // Twin: a sidecar that takes the line leaves the notice as it was.
+    std::fs::remove_dir(&sidecar).unwrap();
+    assert_eq!(exported("Two.tif"), "1 photo exported");
+}

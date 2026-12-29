@@ -135,14 +135,14 @@ impl Ctl {
 
     /// The open frame's decode failed under the reading it still wants: the card says why, and offers
     /// the conversion when the file is a Nikon HE RAW.
-    pub(in crate::app) fn decode_failed(self: &Rc<Self>, path: &str, e: String) {
+    pub(in crate::app) fn decode_failed(self: &Rc<Self>, path: &str, why: String) {
         if let Some(f) = self.state.borrow_mut().frame_for(path) {
             f.failed = true;
         }
         let name = Path::new(path).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let failure = if e == crate::render::cut_short() { tr!("{name}: cut short", name = name) } else { tr!("{name}: could not be decoded", name = name) };
+        let failure = if why == crate::render::cut_short() { tr!("{name}: cut short", name = name) } else { tr!("{name}: could not be decoded", name = name) };
         let convertible = crate::adobe_dng::is_nikon_he(Path::new(path));
-        self.canvas_failed(failure, convertible, &format!("{}: {e}", stem(path)));
+        self.canvas_failed(failure, convertible, &tr!("{name}: {why}", name = oni_i18n::named(&stem(path)), why = why));
     }
 
     /// The canvas emptied under a failure card, as it never keeps another picture under this frame's name.

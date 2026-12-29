@@ -33,7 +33,8 @@ impl Shell {
         store.defer_roll_writes();
         // Every sidecar write leaves this thread, one writer a volume.
         let volumes = options.computer.clone();
-        store.attach_writer(oni_settings::sidecar::writer::Writer::new(
+        store.attach_writer(oni_settings::sidecar::writer::Writer::on(
+            Arc::new(|snapshot: &_| oni_settings::sidecar::writer::land_said(snapshot, &oni_library::refusal::said)),
             move |original| volumes.volume_root(&original.to_string_lossy()),
             || with_shell(|c| c.sidecars_answered()),
         ));

@@ -63,9 +63,18 @@ pub fn entries(support: &Path) -> Vec<Entry> {
     oni_library::read_json(&index(support)).unwrap_or_default()
 }
 
-/// Through a sibling and a rename, so a reader never meets half a list.
-fn write_entries(support: &Path, list: &[Entry]) -> bool {
-    serde_json::to_vec(list).is_ok_and(|data| oni_settings::atomic::write_atomically(&index(support), &data).is_ok())
+/// Through a sibling and a rename, so a reader never meets half a list; one the disk refused to read is never written over.
+fn write_entries(support: &Path, list: &[Entry]) -> Result<(), Failure> {
+    let data = serde_json::to_vec(list).map_err(|_| Failure::Unwritable)?;
+    oni_library::replace_readable(&index(support), &data).map_err(refused(Failure::Unwritable))
+}
+
+/// `failure` for a refusal of the disk, whose own words go to the log.
+fn refused(failure: Failure) -> impl Fn(std::io::Error) -> Failure {
+    move |e| {
+        oni_library::refusal::cause(&e);
+        failure
+    }
 }
 
 fn stem(path: &Path) -> String {
@@ -96,7 +105,7 @@ pub fn passes_named_by(lead: &Path) -> Option<RgbPasses> {
 /// Decoded once by `decode` at the preview's side and kept as a half-float
 /// TIFF in working light under its content id; a file loaded before returns its entry. Disk and decode work.
 pub fn load(support: &Path, source: &Path, decode: impl FnOnce(&Path) -> Option<Picture>) -> Result<Entry, Failure> {
-    let bytes = std::fs::read(source).map_err(|_| Failure::Undecodable)?;
+    let bytes = std::fs::read(source).map_err(refused(Failure::Undecodable))?;
     let passes = passes_named_by(source);
     let id = id_of(&bytes, passes.as_ref());
     drop(bytes);
@@ -107,20 +116,18 @@ pub fn load(support: &Path, source: &Path, decode: impl FnOnce(&Path) -> Option<
         return Ok(known.clone());
     }
     let (width, height, pixels) = decode(source).ok_or(Failure::Undecodable)?;
-    std::fs::create_dir_all(folder(support)).map_err(|_| Failure::Unwritable)?;
+    std::fs::create_dir_all(folder(support)).map_err(refused(Failure::Unwritable))?;
     // No metadata: a RAW's EXIF, serial number included, has no business in a mask.
     let icc = oni_colour::working::working_profile().encode().unwrap_or_default();
     let tiff = oni_export::tiff::encoded_half(width, height, &pixels, &icc).ok_or(Failure::Unwritable)?;
     // Each mask has a name of its own, so a write cut short is taken back here, never by the next one.
     oni_settings::atomic::reclaimed(&folder(support));
     // Through a sibling and a rename: a mask cut short by a crash would be taken whole by the next load.
-    oni_settings::atomic::write_atomically(&file(support, &id), &tiff).map_err(|_| Failure::Unwritable)?;
+    oni_settings::atomic::write_atomically(&file(support, &id), &tiff).map_err(refused(Failure::Unwritable))?;
     let entry = Entry { id: id.clone(), name: stem(source), per_channel: passes.map(|_| true) };
     list.retain(|e| e.id != id);
     list.push(entry.clone());
-    if !write_entries(support, &list) {
-        return Err(Failure::Unwritable);
-    }
+    write_entries(support, &list)?;
     Ok(entry)
 }
 
@@ -138,19 +145,20 @@ pub fn is_mask_source(support: &Path, path: &Path) -> bool {
 }
 
 /// A mask's name changed in the list; its id, hence every frame naming it, stays as it was.
-pub fn rename(support: &Path, id: &str, name: &str) {
+pub fn rename(support: &Path, id: &str, name: &str) -> Result<(), Failure> {
     let mut list = entries(support);
-    let Some(entry) = list.iter_mut().find(|e| e.id == id) else { return };
+    let entry = list.iter_mut().find(|e| e.id == id).ok_or(Failure::Unwritable)?;
     entry.name = name.to_string();
-    write_entries(support, &list);
+    write_entries(support, &list)
 }
 
 pub fn forget(support: &Path, ids: &HashSet<String>) {
     let list: Vec<Entry> = entries(support).into_iter().filter(|e| !ids.contains(&e.id)).collect();
-    for id in ids {
-        let _ = std::fs::remove_file(file(support, id));
+    if write_entries(support, &list).is_ok() {
+        for id in ids {
+            let _ = std::fs::remove_file(file(support, id));
+        }
     }
-    write_entries(support, &list);
 }
 
 /// How a move reaches the disk; a check swaps them to force a move across volumes.
@@ -191,7 +199,7 @@ fn moved(from: &Path, to: &Path, how: &Moving) -> std::io::Result<()> {
     match (how.rename)(from, to) {
         Err(e) if e.kind() == std::io::ErrorKind::CrossesDevices => {
             let checked = (how.copy)(from, to).and_then(|()| {
-                if same_content(from, to)? { Ok(()) } else { Err(std::io::Error::other(tr("the copy does not match the original"))) }
+                if same_content(from, to)? { Ok(()) } else { Err(oni_library::refusal::own(std::io::ErrorKind::Other, tr("the copy does not match the original"))) }
             });
             let gone = checked.and_then(|()| (how.trash)(from));
             if gone.is_err() {

@@ -304,7 +304,7 @@ fn kept_written(path: &str, s: &PipelineSettings) -> bool {
 pub type Ahead = (String, Option<PipelineSettings>, bool);
 
 static AHEAD: Latest<(Vec<Ahead>, fn(String, Looked))> = Latest::new();
-static WARMER: std::sync::Once = std::sync::Once::new();
+static WARMER: Mutex<bool> = Mutex::new(false);
 
 /// Reads the frames' balances ahead of a press, one at a time off the interface thread and behind any decode the hand
 /// waits on; a newer list replaces this one, from its next frame. `heard` hears the open frame once it is kept, as looked.
@@ -314,42 +314,77 @@ pub fn ahead(frames: Vec<Ahead>, heard: fn(String, Looked)) {
             white::asked(path, s);
         }
     }
-    WARMER.call_once(|| {
-        let _ = std::thread::Builder::new().name("balance ahead".into()).spawn(|| {
-            crate::decode_gate::in_background();
-            while let Taken::Value((frames, heard)) = AHEAD.take(None) {
-                let mut prepared = None;
-                for (path, s, open) in frames {
-                    if AHEAD.waiting() {
-                        break;
-                    }
-                    let mosaic = oni_decode::decodes_via_mosaic(Path::new(&path));
-                    let Some(s) = s.or_else(|| oni_settings::sidecar::read(Path::new(&path), mosaic).ok().map(|l| l.settings)) else { continue };
-                    // A frame that cannot be read leaves the frames after it to be read.
-                    let read = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                        if open && let Some(m) = measurer() {
-                            m.prepare(&path, &s);
-                        }
-                        kept_written(&path, &s) || measured(&path, &s).is_some()
-                    }));
-                    // The White point is kept for the photo's next rest; nothing lays it as it lands.
-                    if oni_core::auto::Modes::current().white {
-                        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| white::read(&path, &s, open)));
-                    }
-                    if open {
-                        if read.unwrap_or(false) {
-                            let stored = oni_settings::sidecar::auto_balance(Path::new(&path), mosaic);
-                            heard(path.clone(), Looked::of(&path, s.clone(), stored));
-                        }
-                        prepared = Some((path, s));
-                    }
+    begun(&WARMER, || {
+        crate::decode_gate::in_background();
+        while let Taken::Value((frames, heard)) = AHEAD.take(None) {
+            let mut prepared = None;
+            for (path, s, open) in frames {
+                if AHEAD.waiting() {
+                    break;
                 }
-                // The open frame's copy made last, so the copies of the frames read after it never push it out.
-                if let (Some((path, s)), Some(m)) = (prepared, measurer()) {
-                    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| m.prepare(&path, &s)));
+                let mosaic = oni_decode::decodes_via_mosaic(Path::new(&path));
+                let Some(s) = s.or_else(|| oni_settings::sidecar::read(Path::new(&path), mosaic).ok().map(|l| l.settings)) else { continue };
+                // A frame that cannot be read leaves the frames after it to be read.
+                let read = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    if open && let Some(m) = measurer() {
+                        m.prepare(&path, &s);
+                    }
+                    kept_written(&path, &s) || measured(&path, &s).is_some()
+                }));
+                // The White point is kept for the photo's next rest; nothing lays it as it lands.
+                if oni_core::auto::Modes::current().white {
+                    let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| white::read(&path, &s, open)));
+                }
+                if open {
+                    if read.unwrap_or(false) {
+                        let stored = oni_settings::sidecar::auto_balance(Path::new(&path), mosaic);
+                        heard(path.clone(), Looked::of(&path, s.clone(), stored));
+                    }
+                    prepared = Some((path, s));
                 }
             }
-        });
+            // The open frame's copy made last, so the copies of the frames read after it never push it out.
+            if let (Some((path, s)), Some(m)) = (prepared, measurer()) {
+                let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| m.prepare(&path, &s)));
+            }
+        }
     });
     AHEAD.put((frames, heard));
+}
+
+/// The thread `begun` stands for started once; one refused is asked again with the next list, which waits meanwhile: its
+/// work decodes, never on the thread that asks.
+fn begun(begun: &Mutex<bool>, work: fn()) {
+    let mut begun = begun.lock().unwrap_or_else(|e| e.into_inner());
+    if !*begun {
+        *begun = oni_settings::threads::started("balance ahead", work);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[test]
+    fn a_reader_ahead_refused_its_thread_is_asked_again_until_it_has_one() {
+        static RUNS: AtomicUsize = AtomicUsize::new(0);
+        let (reader, work) = (Mutex::new(false), || {
+            RUNS.fetch_add(1, Ordering::SeqCst);
+        });
+        let refusing = oni_settings::threads::refuse(|name| name == "balance ahead");
+        begun(&reader, work);
+        assert_eq!((*reader.lock().unwrap(), RUNS.load(Ordering::SeqCst)), (false, 0), "its work never runs on the thread that asks");
+        drop(refusing);
+        begun(&reader, work);
+        let asked = std::time::Instant::now();
+        while RUNS.load(Ordering::SeqCst) == 0 {
+            assert!(asked.elapsed() < std::time::Duration::from_secs(10), "the next list starts it");
+            std::thread::yield_now();
+        }
+        // Twin: once begun, it is started no more.
+        begun(&reader, work);
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        assert_eq!(RUNS.load(Ordering::SeqCst), 1);
+    }
 }

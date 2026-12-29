@@ -155,7 +155,8 @@ impl Ctl {
             crate::decode_gate::in_background();
             let started = Instant::now();
             let read = Read::of(&path, &settings);
-            let result = engine.lock().and_then(|mut e| e.framed_whole(&full, &settings)).map(|(width, pixels)| dust::read(&pixels, width, &read.limits, MASK_SIDE));
+            let look = || engine.lock().and_then(|mut e| e.framed_whole(&full, &settings)).map(|(width, pixels)| dust::read(&pixels, width, &read.limits, MASK_SIDE));
+            let result = oni_settings::threads::caught(look).unwrap_or_else(|| Err("the reading panicked".into()));
             let scan = full.extent();
             let placing = settings.placing((f64::from(scan.w), f64::from(scan.h)));
             let took = started.elapsed();

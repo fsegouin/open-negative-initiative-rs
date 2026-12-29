@@ -68,6 +68,7 @@ impl Ctl {
         f.set_tile_place(place);
         f.set_timed(false);
         f.set_arrived(false);
+        f.set_landing(false);
         f.set_serial(f.get_serial() + 1);
         f.set_flying(true);
         travels::started(Travel::Flight, f.get_serial(), format!("flight {} {what}", f.get_serial()));
@@ -90,9 +91,12 @@ impl Ctl {
 
     /// The canvas's photo moving onto the export's lone preview, started before the export shows.
     pub(super) fn fly_into_export(&self, path: &str) {
-        if let Some(from) = self.photo_in_window() {
-            self.fly(path, FlightRoute::IntoExport, from, None);
-        }
+        let (Some(w), Some(from)) = (self.window(), self.photo_in_window()) else { return };
+        // The last export's preview is gone: this one's says where it lies and once it has landed.
+        let f = w.global::<Flight>();
+        f.set_slot(Place::default());
+        f.set_slot_ready(false);
+        self.fly(path, FlightRoute::IntoExport, from, None);
     }
 
     /// The export's lone preview moving back onto the canvas, from where the export laid it.
@@ -160,12 +164,12 @@ impl Ctl {
         travels::started(Travel::Walk, walk.get_serial(), format!("walk {} to {}, {}", walk.get_serial(), crate::anonymity::token(to), if way < 0 { "back" } else { "forward" }));
     }
 
-    /// Prepare takes the screen, as a photo of a roll never prepared opens it once its roll is read: a photo
-    /// flying into the editor never lands on a canvas no longer shown.
-    pub(super) fn flight_left(&self) {
+    /// The screen `route` leads to is left, as the editor for Prepare or the export closing: a photo still flying into it
+    /// has no place to land.
+    pub(super) fn flight_left(&self, route: FlightRoute) {
         let Some(w) = self.window() else { return };
         let f = w.global::<Flight>();
-        if f.get_route() == FlightRoute::IntoEditor {
+        if f.get_route() == route {
             f.set_flying(false);
             f.set_landing(false);
         }

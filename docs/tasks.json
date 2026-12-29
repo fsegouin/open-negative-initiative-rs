@@ -16981,5 +16981,208 @@
     "title": "A click on the end of a scratch's lines leaves them standing, and the window checks judge every language",
     "status": "done",
     "detail": "A scratch that stops near the film's edge is drawn on to it, past where a click follows it: a click there dropped the line and said no scratch was found, or said so of one already repaired. The line the click lies on stays where the search finds none (`Scratching::land_scratch`), and a click on a repaired one is told so (`on_a_repair`). The window checks skipped French and Spanish where the interface read at run time stayed English, which Slint 1.19 translates: they fail there instead (`docs/research/i18n-dev-builds.md`), and `settings_rows` scrolls About, whose French runs past the smallest window. In Spanish the notes and helps that send to De-dust name it Polvo, as its key does. Checks: `scratching` and `scratch::trace` unit tests, with their twins, and the window checks `toolbar_fit`, `export_grey`, `welcome_card`, `sheet_rows`, `settings_rows`, `mode_header`, `zones`, `scratches` and `hairs_panel`."
+  },
+  {
+    "id": 6327,
+    "type": "fix",
+    "title": "A sidecar write that panics is refused, and its disk's writer goes on",
+    "status": "done",
+    "detail": "A panic in a sidecar's write ended its volume's writing thread and left the write under way for good: every later edit on that disk stayed in memory until the app restarted, behind a notice that the disk was not answering, and a move waiting on that photo never ran. `landed_one` takes a panic of the disk call as that write refused: the photo is told, its edits kept, retried or discarded as after any refusal, and the writes behind it land, on the volume's thread and on a gesture's alike. The panic itself goes to the log as every panic does. Its words, The file could not be written, are read in the app's language (`posting::said`), as is any refusal the catalogues hold. Checks: `writer::tests::panicked` in oni-settings, `store::tests::unwritten` in oni-core, with their twins. The writer's checks post over a write under way only once its thread has taken it (`pending::taken`), as one not yet taken gives way to the newer."
+  },
+  {
+    "id": 6328,
+    "type": "fix",
+    "title": "No panic, cut file or helper program names a photo on stderr past the log's masking",
+    "status": "done",
+    "detail": "Three writers reached stderr beside the log's thread, which masks what a line names. The default panic hook printed each panic's own words: `keep_panics` calls it no more, the log's thread saying every panic masked, its own said the same way by the hook. LibRaw's data-error handler printed the path of a file cut short wherever its metadata, its preview or its size is read: `oni_init` leaves every handle without one, and `oni_open` still sets its own, which tells a cut copy. The helper programs started for the Finder, the Explorer and Adobe's installer wrote on the app's own output: `system::silenced` keeps them off it. Checks: `timing::tests`, `camera::tests` in oni-decode and `system::tests`, with their twins."
+  },
+  {
+    "id": 6329,
+    "type": "fix",
+    "title": "Work whose thread the system refuses is done where it was asked, never left waiting",
+    "status": "done",
+    "detail": "A thread the system refused left its work where nobody took it. A sidecar's write waited for good on its volume, unseen by a quit, and a move waiting on it never ran: whoever hands the write lays it, those posted meanwhile included, the volume counted busy, and its thread asked for again at the next write (`landing::unserved`). `threads::run` does the same for the library's first list, the navigator's listings, the look at the opened folder as the window comes back, the lead of a disk remounted, a roll's frames and the migration's volumes, which the ledger said swept; `latest::Worker` for the openings' reads, the export's settings, presets and estimate. A folder whose landing thread is refused lands from its own, as one stuck in its disk would hold the window. The balances read ahead never run on the interface's thread: their list waits and the next one asks for the thread again. A welcome film plays on the decoders it gets. Checks: `threads::tests`, `writer::tests::refused`, `places::tests`, `latest`, `sweep_tests`, `measuring`, `asking` and `reels` unit tests, with their twins, and the window check `refused_threads`."
+  },
+  {
+    "id": 6330,
+    "type": "fix",
+    "title": "Every refusal is told in plain words of the reader's language, the system's own kept for the log",
+    "status": "done",
+    "detail": "A refused settings file, preference, preset, project, card, phone link, download, converter or render handed its notice the words of the system, of a parser or of a library, in English whatever the app's language and often of no use to a photographer. `oni_library::refusal` words them all: `cause` for a disk, `unread` for a file read, `index_cause` for the library's index, `said` for a photo's settings not saved (\"Not saved: {cause}.\", short enough for the editor's line at the smallest window), `said_unread` for those not read, `unread_part` where a sentence naming the photo takes the cause; a part inside a sentence carries no stop, and a notice ends on one. A preset refused is told by the notice, which wraps, not by the editor's line. An error with no words of ONI's is told by its number. Words ONI wrote itself travel inside an error as `refusal::own` and come out as they are. What the system said goes to the log through `refusal::log_to`, its names masked. The sidecar's writer cannot translate, so its host words the typed error (`writer::land_said`, `sidecar::flushed`); a panic's refusal is looked up by `posting::worded`. The web's errors are worded in `web::said`, the graphics card's in `render::undrawn`, and a start that fails speaks the person's language from its first step, its `fatal:` line in the log keeping the error's own English words. Checks: `refusal::tests`, `store::tests::unwritten`, `writer::tests::panicked`, `web::tests`, `undrawn::tests`, and `anonymity::tests::no_notice_shows_an_error_s_own_words`, which reads the sources, `trash_refusals`, `workers::tests::a_thumbnail_whose_settings_cannot_be_read_does_not_speak_of_a_write`, and the windows `refused_save::a_refused_save_shows_its_whole_cause_at_the_smallest_window` and `refused_save::a_preset_the_disk_refuses_is_told_by_the_notice`, with their twins."
+  },
+  {
+    "id": 6331,
+    "type": "fix",
+    "title": "A stock file refused says why in the reader's language",
+    "status": "done",
+    "detail": "A stock or paper file refused was told with the JSON reader's words or ONI's own English inside a translated sentence. `stocks::Reason` types each cause (`stocks::Why`) beside its exact words: the notice says the cause in the reader's language, the fields and keys as the file spells them, and the exact words go to the log. Check: `stock_files::why::tests`, with its twin."
+  },
+  {
+    "id": 6332,
+    "type": "fix",
+    "title": "A volume whose migration panics is swept again at the next launch",
+    "status": "done",
+    "detail": "A panic in a volume's sweep ended its thread with nothing said, and the ledger then held the whole library as brought: its sidecars of an earlier format were left to be met one by one as their photos opened. The places of a volume that never answered stay pending in the ledger, so the next launch takes them again and them alone; the sweep under way goes on with the other volumes and never comes back to it. Check: `sweep_tests::a_volume_whose_sweep_panics_is_taken_again_at_the_next_launch`, with its twin."
+  },
+  {
+    "id": 6333,
+    "type": "fix",
+    "title": "A piece of work that panics no longer ends the thread that serves the next ones",
+    "status": "done",
+    "detail": "`latest::Worker` kept one thread for the export's settings, presets and estimate and for the openings' reads: a panic ended it, and every later value waited for good, the export's settings no longer kept until the app restarted. A panic ends that piece of work alone (`threads::here`). Check: `latest::tests::a_piece_of_work_that_panics_leaves_its_thread_to_the_next`, with its twin."
+  },
+  {
+    "id": 6334,
+    "type": "fix",
+    "title": "The unsaved edits' sheet holds its three keys in every language",
+    "status": "done",
+    "detail": "In French and Spanish the sheet's keys want about 440 points and its card had 360: Retry was cut by the card's edge. The card takes the wide sheets' width. Check: the window `refused_save::the_unsaved_edits_sheet_holds_its_keys_in_every_language`, with its twin."
+  },
+  {
+    "id": 6335,
+    "type": "fix",
+    "title": "The check of a wait on the GPU no longer fails when another check submits work beside it",
+    "status": "done",
+    "detail": "The process has one queue, and `on_submitted_work_done` waits on the last submission handed to it, whoever made it. The two checks of `ran.rs` ran side by side: a submission of one landing before the other's callback was registered held that callback past the render waited on, and `ran`, which returns rightly once that render has run, was found at fault, up to 8 runs of 60 on a loaded Mac. Each check holds the queue alone. Check: `oni-graph`'s `ran`, its built binary run in a loop, idle and under load."
+  },
+  {
+    "id": 6336,
+    "type": "fix",
+    "title": "A photo's flight ends even when the window draws nothing before its pace has run",
+    "status": "done",
+    "detail": "The flight between the screens was ended by the view that draws it, on the change of `Flight.ran`. A window held up past the 420 ms of its pace made that view with the pace already run: nothing changed for it to see, and the flight never ended. The thumbnail then stayed over the canvas, the render and the zones hidden under it, until the next flight. The end, the export's hold and its fade are read by `Travels`, there from the launch, as a walk's already are; the view only draws. Check: the window `motion_open::a_flight_first_drawn_past_its_pace_lands`, with its twin; `zones::the_zones_switch_follow_the_photo_and_hide_under_its_tools` failed on it now and then on a loaded Mac."
+  },
+  {
+    "id": 6337,
+    "type": "fix",
+    "title": "A photo flying to the export never stays over the editor, and each flight ends on its own landing",
+    "status": "done",
+    "detail": "Three faults of one flight. An export left before its preview had a place, or with no flight back to play, left the photo bound for it over the editor: leaving a screen now ends the flight that leads to it (`flight_left`). The fade over the export's preview ran on a timer, which came due before the next flight's start was heard and ended that flight: the fade is read off the animation clock and a flight's start takes it down. A second export read the first one's preview as landed and faded over one still rendering: the preview's place and landing are cleared as the flight starts. Checks: the window `motion_open::an_export_left_before_its_preview_is_laid_leaves_nothing_over_the_editor` and `motion_open::a_flight_out_of_the_export_outlives_the_fade_it_cuts_and_the_next_one_waits_for_its_own_preview`, with their twins."
+  },
+  {
+    "id": 6338,
+    "type": "fix",
+    "title": "Back in the gallery with the Library hidden beside the photo, the projects take the gallery's layout",
+    "status": "done",
+    "detail": "The column told the change of mode itself, and with the Library hidden the gallery makes that column anew, its mode already the new one: nothing changed for it to tell, and the projects kept the editor's layout. The window tells it. Check: the window `column_menu::the_projects_take_the_gallerys_layout_back_from_a_photo_with_the_library_hidden`, with its twin."
+  },
+  {
+    "id": 6339,
+    "type": "fix",
+    "title": "The first pane picked in the panel slides in from the side its tab lies on",
+    "status": "done",
+    "detail": "The page the panel leaves was a live binding until the first change, so it read the page just picked and the first pane always came in from the left. It is laid once as the panel is made. Check: the window `motion_clock::the_first_pane_picked_comes_in_from_the_side_the_tabs_are_crossed`, with its twin."
+  },
+  {
+    "id": 6340,
+    "type": "fix",
+    "title": "A folder swept alone stays alone when its sweep has to be taken again",
+    "status": "done",
+    "detail": "A project's or the index's folder is swept without what lies below it. Its disk away, or its volume's sweep ended by a panic, it was owed among the ledger's places, which are walked whole: the next sweep rewrote the sidecars of every folder below it, never opened in ONI. The ledger owes such folders in a list of their own, `alone`, and stays at version 3: an earlier build drops the list and brings each photo there as it opens, where a newer version would hold back its import and its sweeps. Checks: `migration::sweep_tests::alone`, a disk away, a panic with and without a thread to be had, and an earlier ledger read, each with its twin."
+  },
+  {
+    "id": 6341,
+    "type": "fix",
+    "title": "The log takes no name from a refused stock file, a missing RGB pass or a panic",
+    "status": "done",
+    "detail": "Three names reached the log bare: the other file a refused stock's words speak of, cut at its last space alone; the pass missing beside a lead, when the full resolution was asked; and a value a panic quotes. The first two are marked where they are said, the screen showing them as before. A panic keeps its place, its message and the system's own words, and loses each other value it quotes. Checks: `stock_files::why`, `render::tests::a_missing_pass_is_named_to_the_reader_and_never_to_the_log`, `anonymity::panics` and the child process of `timing::tests::a_panic_names_no_file_in_the_log_nor_on_stderr`, with their twins."
+  },
+  {
+    "id": 6342,
+    "type": "fix",
+    "title": "A job that panics ends alone on every thread that serves others after it",
+    "status": "done",
+    "detail": "One panic ended for the session the thread it ran on: Prepare the Roll's drafts and measures, its previews, the thumbnails and their files, the plots, the canvas's render, the loupe, the frames together, the Kit's keychain and the person's stock files. Each such loop holds its work through `threads::serve`, `Latest::serve` or its own guard. A thumbnail is told as not drawn and the next one drawn on an engine made anew; a canvas render is told as not drawn. Checks: one beside each loop but the loupe's and the frames together's, which `latest`'s covers, with their twins."
+  },
+  {
+    "id": 6343,
+    "type": "fix",
+    "title": "Each refusal told in plain words leaves the system's own in the log, once",
+    "status": "done",
+    "detail": "A write or a read refused for a right, a disk full or read-only, a name, a file gone or held, an index refused and settings held back in an earlier format were told in the reader's language and left nothing technical in the log. `refusal` logs each where it words it; a preference refused, which its store already logs, is worded alone (`cause_alone`), and the phone link's failure no longer repeats its translated words. Checks: `refusal::tests` and `trash_refusals`, which count the lines, with their twins."
+  },
+  {
+    "id": 6344,
+    "type": "fix",
+    "title": "A preset the disk refuses to take in is told as refused",
+    "status": "done",
+    "detail": "A code pasted or a file imported into a Presets folder that refuses the write was told as already held, or as no preset. `presets::adopting` hands back what the disk refused: the notice gives its cause, and an import still counts the files left out for their own reasons. Check: the window `refused_save::a_preset_the_disk_refuses_is_told_by_the_notice`, with its twin."
+  },
+  {
+    "id": 6345,
+    "type": "fix",
+    "title": "The check of raw error words reads the code after a check's item",
+    "status": "done",
+    "detail": "`no_notice_shows_an_error_s_own_words` stopped at the first `#[cfg(test)]` of a file, the tenth line of `render/engine.rs`, and saw nothing after it. It leaves out that item alone. Check: the same, a raw error after each form of item caught, one inside a check's module not."
+  },
+  {
+    "id": 6346,
+    "type": "fix",
+    "title": "A list the disk refuses to read is never written over",
+    "status": "done",
+    "detail": "The flat-field masks, the exports' ledger, the phones trusted and a roll's marker, unread, were taken as empty and written back so: every entry they held was lost. The library's own lists were refused while the disk still refused them, and lost when it read again before the write. `oni_library` keeps each file refused since the launch and `replace_readable` writes over none of them. The phones' key is made only where there is none, a later single-file list of presets goes only once each is on the shelf, what is left waiting in `presets.json.taking` for the next pass, and an activity name is noted only where its table reads. Checks: one beside each, with their twins."
+  },
+  {
+    "id": 6347,
+    "type": "fix",
+    "title": "What a hand typed or named is told when the disk will not keep it",
+    "status": "done",
+    "detail": "The EXIF typed on an export's line and a flat-field mask's new name were dropped in silence, and a preset file the disk would not read was taken for one holding no preset. The export's notice names the first photo whose line is not kept and why, the rename says it in the masks' own sheet, the import tells the file as unread, apart from the presets it could not save; a preset the Trash refuses is in the log. Checks: `export::line`, `presets::tests::a_preset_file_the_disk_will_not_read_is_told`, the windows `export_flow::an_exif_line_the_disk_will_not_keep_is_told_with_the_export` and `masks::a_name_the_disk_will_not_keep_is_told`, with their twins."
+  },
+  {
+    "id": 6348,
+    "type": "fix",
+    "title": "Short work refused its thread is done where it was asked",
+    "status": "done",
+    "detail": "A read asked off the window was dropped when the system refused it a thread, its row, its plan or its offer never landing. Those that are short and wait on nothing from the window go through `threads::run`. Check: `threads::tests` for the helper, the window `refused_threads` for the navigator's."
+  },
+  {
+    "id": 6349,
+    "type": "fix",
+    "title": "The loupe, the grid, the library's index and the watch ask again for a thread refused",
+    "status": "done",
+    "detail": "Refused once, the loupe or the frames together closed the app, and every later render with it; the index stayed shut and the disk unwatched for the session. `threads::Serving` holds such work and asks again at each use. Checks: `threads::tests`, `index::keeper::tests`, `watching::tests` and the window `render_identity::a_loupe_and_a_grid_refused_their_threads_are_drawn_once_one_is_to_be_had`, with their twins."
+  },
+  {
+    "id": 6350,
+    "type": "fix",
+    "title": "A frame whose export panics ends the export as a failure",
+    "status": "done",
+    "detail": "A decode, a render or a write that panicked left the batch's other stages waiting and the export under way for good, quitting held with it. Each step's panic fails its frame, a stage refused its thread ends the batch, and a contact sheet or a preview that panics ends alone. Check: `export::batch::tests::a_frame_that_panics_fails_the_batch_and_holds_no_stage`, with its twin."
+  },
+  {
+    "id": 6351,
+    "type": "fix",
+    "title": "A repair, a full decode or a dust reading that panics leaves no mark of work under way",
+    "status": "done",
+    "detail": "A panic left the photo's healing, its full resolution, Auto Dust or the reminders marked as under way, and none was asked again. Each is told as failed, a patch tried once. Check: `threads::tests::work_that_panics_makes_nothing_and_its_caller_goes_on`, with its twin."
+  },
+  {
+    "id": 6352,
+    "type": "fix",
+    "title": "A sweep that panics no longer reads as running",
+    "status": "done",
+    "detail": "Outside a volume's own thread a panic left the sweep's progress shown for the session. Its thread lowers the mark whatever its end. Check: `migration::sweep_tests::alone::a_sweep_that_panics_runs_no_more`, with its twin."
+  },
+  {
+    "id": 6353,
+    "type": "fix",
+    "title": "A look at a disk writes no line in the log",
+    "status": "done",
+    "detail": "Each look at a path the disk failed to read logged its cause, once a row and a refresh, and a refusal told logged it twice. `absence::known` tells the state without wording it; the cause is logged where it is told. The dust reminders not drawn say so without a cause that could name a photo. Check: `absence::tests::a_failure_of_the_disk_is_worded_only_where_it_is_told`, with its twin."
+  },
+  {
+    "id": 6354,
+    "type": "fix",
+    "title": "An engine a render panicked on serves the next one",
+    "status": "done",
+    "detail": "A panic while a render held the editor's engine left it refused for the session: canvas, loupe, De-dust and Edit Together drew nothing more. `Shared::lock` takes it again, what it kept for the open photo dropped. Checks: `render::panicked_tests::an_engine_a_render_panicked_on_serves_the_next_one`, with its twin, and `app::workers::tests::a_tile_that_panics_ends_alone_and_its_engine_serves_the_next_draw`."
+  },
+  {
+    "id": 6355,
+    "type": "fix",
+    "title": "A change that is not kept is told over the gesture's own notice",
+    "status": "done",
+    "detail": "Add to Project and Remove from Project said their success over the refusal of the projects' file, and a folder located over the library's. A camera or a lens typed, a default of the Kit and a sign-in were refused in the log alone; a phone paired for the session only read as paired in its sheet. Each says why it is not kept, a gear typed on an export with that export's end. Check: the window `unread_lists::a_change_to_a_list_unread_at_the_launch_is_told_as_not_kept`, with its twin."
   }
 ]

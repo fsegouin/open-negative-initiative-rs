@@ -2,17 +2,19 @@
 
 use super::*;
 
+/// The thread the drafts and the measures run on in turn.
+fn serial() -> mpsc::Sender<Job> {
+    let (tx, rx) = mpsc::channel::<Job>();
+    std::thread::Builder::new()
+        .name("prepare the roll".into())
+        .spawn(move || oni_settings::threads::serve(rx, |job| job()))
+        .expect("prepare thread");
+    tx
+}
+
 impl Ctl {
     pub(in crate::app) fn wire_prepare(me: &Rc<Ctl>, window: &crate::MainWindow) {
-        let (tx, rx) = mpsc::channel::<Job>();
-        std::thread::Builder::new()
-            .name("prepare the roll".into())
-            .spawn(move || {
-                for job in rx {
-                    job();
-                }
-            })
-            .expect("prepare thread");
+        let tx = serial();
         {
             let mut s = me.state.borrow_mut();
             s.prepare.serial = Some(tx);
@@ -98,5 +100,23 @@ impl Ctl {
         p.on_window_released(move || c.state.borrow_mut().prepare.window_gesture = None);
         let c = me.clone();
         window.global::<crate::PanelState>().on_prepare_roll(move || c.prepare_roll());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_measure_that_panics_leaves_the_drafts_after_it_written() {
+        let (jobs, (done, at)) = (serial(), mpsc::channel());
+        jobs.send(Box::new(|| panic!("the measure fails"))).unwrap();
+        jobs.send(Box::new(move || done.send(()).unwrap())).unwrap();
+        assert!(at.recv_timeout(std::time::Duration::from_secs(10)).is_ok());
+        // Twin: a thread running them bare ends on the first.
+        let (bare, taken) = mpsc::channel::<Job>();
+        let thread = std::thread::spawn(move || taken.into_iter().for_each(|job| job()));
+        bare.send(Box::new(|| panic!("the measure fails"))).unwrap();
+        assert!(thread.join().is_err());
     }
 }

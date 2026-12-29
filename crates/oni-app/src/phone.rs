@@ -2,6 +2,8 @@
 //! trusts in the support folder, and the pairing QR code the sheet shows.
 
 use crate::link::Link;
+use oni_i18n::tr;
+use oni_library::refusal;
 use oni_link::{Host, HostEvent, Identity, PairingCode, PublicKey, Receipt};
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
@@ -76,19 +78,25 @@ pub fn has_trusted(support: &Path) -> bool {
 
 /// Remembers a phone that passed the QR code, so it reconnects without one.
 pub fn trust(support: &Path, phone: PublicKey) -> Result<(), String> {
+    // A list the disk refuses to read is never written over: the phones paired before would be lost.
+    if let Err(e) = std::fs::read(trusted_path(support))
+        && e.kind() != std::io::ErrorKind::NotFound
+    {
+        return Err(refusal::unread(&e));
+    }
     let mut keys = trusted(support);
     if keys.contains(&phone) {
         return Ok(());
     }
     keys.push(phone);
     let text: String = keys.iter().map(|k| format!("{}\n", k.to_base64())).collect();
-    write_private(&trusted_path(support), text.as_bytes()).map_err(|e| e.to_string())
+    write_private(&trusted_path(support), text.as_bytes()).map_err(|e| refusal::cause(&e))
 }
 
 /// No phone trusted any more; a missing list is already that.
 pub fn forget(support: &Path) -> Result<(), String> {
     match std::fs::remove_file(trusted_path(support)) {
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(refusal::cause(&e)),
         _ => Ok(()),
     }
 }
@@ -96,12 +104,20 @@ pub fn forget(support: &Path) -> Result<(), String> {
 /// The desktop's key pair, made once and kept, since every paired phone holds its public half.
 fn identity(support: &Path) -> Result<Identity, String> {
     let path = folder(support).join("host.key");
-    if let Ok(bytes) = std::fs::read(&path) {
-        owner_only(&path);
-        return Identity::from_bytes(&bytes).map_err(|e| format!("{}: {e}", path.display()));
+    let unread = |e: &dyn std::fmt::Display| {
+        refusal::logged(e);
+        tr("this computer's key for the phones cannot be read").to_string()
+    };
+    match std::fs::read(&path) {
+        Ok(bytes) => {
+            owner_only(&path);
+            return Identity::from_bytes(&bytes).map_err(|e| unread(&e));
+        }
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(unread(&e)),
+        Err(_) => {}
     }
     let me = Identity::generate();
-    write_private(&path, &me.to_bytes()).map_err(|e| e.to_string())?;
+    write_private(&path, &me.to_bytes()).map_err(|e| refusal::cause(&e))?;
     Ok(me)
 }
 
@@ -180,7 +196,7 @@ impl Phone {
             .spawn(move || {
                 let runtime = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
                     Ok(r) => r,
-                    Err(e) => return notify(Event::Failed(e.to_string())),
+                    Err(e) => return notify(Event::Failed(refusal::cause(&e))),
                 };
                 runtime.block_on(async move {
                     let any = |port| SocketAddr::from(([0, 0, 0, 0], port));
@@ -191,7 +207,10 @@ impl Phone {
                     drop(listener);
                     match bound {
                         Ok(a) => notify(Event::Listening(a)),
-                        Err(e) => return notify(Event::Failed(e.to_string())),
+                        Err(e) => {
+                            refusal::logged(&e);
+                            return notify(Event::Failed(tr("this computer's network refused it").into()));
+                        }
                     }
                     loop {
                         tokio::select! {
@@ -204,7 +223,7 @@ impl Phone {
                     }
                 });
             })
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| refusal::cause(&e))?;
         let support = support.to_path_buf();
         Ok(Phone { host: host.clone(), link: Link::new(host), support, bound: None, connected: Connections::default(), stop: Some(stop), thread: Some(thread) })
     }
@@ -274,7 +293,10 @@ impl Drop for Phone {
 
 /// The URI as a QR code in opaque RGBA8, dark modules on white, and its side in pixels.
 pub fn qr(uri: &str) -> Result<(Vec<u8>, usize), String> {
-    let code = qrcode::QrCode::new(uri.as_bytes()).map_err(|e| e.to_string())?;
+    let code = qrcode::QrCode::new(uri.as_bytes()).map_err(|e| {
+        refusal::logged(&e);
+        tr("this computer has too many network addresses")
+    })?;
     let n = code.width();
     let colors = code.to_colors();
     let side = (n + 2 * QUIET) * MODULE;

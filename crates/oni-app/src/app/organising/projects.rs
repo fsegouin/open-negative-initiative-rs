@@ -11,8 +11,8 @@ impl Ctl {
     }
 
     /// `saveProjects`: the one file, written whole, this app being its one writer. A newer build's
-    /// file, or one whose import is due, is never written: the change is taken back and the refusal said.
-    pub(in crate::app) fn save_projects(&self) {
+    /// file, or one whose import is due, is never written: the change is taken back and the refusal said. Whether it is written.
+    pub(in crate::app) fn save_projects(&self) -> bool {
         let failure = {
             let mut s = self.state.borrow_mut();
             if let Some(refused) = s.projects_refused() {
@@ -20,12 +20,12 @@ impl Ctl {
                 Some(refused)
             } else {
                 let file = project::ProjectsFile { version: s.org.projects_version, projects: s.org.projects.clone() };
-                project::save(&s.support, &file).err().map(|e| tr!("The projects could not be saved: {error}", error = e))
+                project::save(&s.support, &file).err().map(|e| tr!("The projects could not be saved: {error}.", error = oni_library::refusal::cause(&e)))
             }
         };
-        if let Some(message) = failure {
-            self.told(tr("Something Went Wrong"), &message);
-        }
+        let Some(message) = failure else { return true };
+        self.told(tr("Something Went Wrong"), &message);
+        false
     }
 
     /// New Project from photos: one step of the Undo key, each photo leaving the project it sat in;
@@ -57,7 +57,7 @@ impl Ctl {
     }
 
     /// Every gesture on the projects' members, a drag and a drop included: one step the Undo key
-    /// takes back, saved and laid; whether it moved any.
+    /// takes back, saved and laid; whether it moved any and is kept, a refusal being said here.
     pub(in crate::app) fn regroup(self: &Rc<Self>, label: &str, gesture: impl FnOnce(&mut Vec<Project>, &project::Reach) -> bool) -> bool {
         // A gesture that could not be kept never happens, so no step nor notice says it did.
         let refused = self.state.borrow().projects_refused();
@@ -77,12 +77,13 @@ impl Ctl {
             }
             moved
         };
-        if moved {
-            self.save_projects();
-            self.lay_grid();
-            self.publish_bar();
+        if !moved {
+            return false;
         }
-        moved
+        let kept = self.save_projects();
+        self.lay_grid();
+        self.publish_bar();
+        kept
     }
 
     /// An undo or a redo of a gesture on the projects: what its step changed, turned on the members

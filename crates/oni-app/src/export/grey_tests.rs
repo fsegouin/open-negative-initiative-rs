@@ -115,7 +115,7 @@ fn a_black_and_white_photo_written_grey_is_its_colour_file_s_luminance_and_a_col
             batch::Job { target: t.clone(), destination, metadata: ExifMetadata::default(), typed: Default::default() }
         };
         let jobs: Vec<batch::Job> = targets.iter().map(|t| job(t)).collect();
-        let (end, _) = batch::write_batch(&engine, &jobs, &asked(space.clone()), &mut Ledger::none(), false, &AtomicBool::new(false), |_| {});
+        let (end, _) = batch::write_batch(&engine, &jobs, &asked(space.clone()), &mut Ledger::none(), false, &AtomicBool::new(false), |_, _| {});
         assert_eq!(end, batch::End::Done);
         jobs.iter().map(|j| read(&j.destination).0).collect::<Vec<_>>()
     };

@@ -72,3 +72,44 @@ pub(crate) fn a_new_proof_draws_the_loupe_again() {
         ctl.state.borrow().loupes() > shown
     });
 }
+
+pub(crate) fn a_loupe_and_a_grid_refused_their_threads_are_drawn_once_one_is_to_be_had() {
+    let Some(app) = opened("loupe-refused", (900, 600)) else { return };
+    let common::App { rig, shell, .. } = &app;
+    let (ctl, w) = (shell.ctl.clone(), &shell.window);
+    let (lib, panel) = (w.global::<Library>(), w.global::<PanelState>());
+    let status = || w.global::<Canvas>().get_status().to_string();
+    let exposure = oni_app::fields::Field::Exposure.index();
+    lib.invoke_tile_clicked(0, false, false);
+    lib.invoke_tile_clicked(0, false, false);
+    rig.until("A rendered", Duration::from_secs(120), || ctl.state.borrow().renders() >= 1);
+    let refusing = oni_settings::threads::refuse(|name| name == "loupe" || name == "together");
+    panel.set_tab(PanelTab::Details);
+    panel.invoke_tab_picked(PanelTab::Details);
+    for _ in 0..8 {
+        rig.settle();
+        w.global::<oni_app::Store>().invoke_step(exposure, 1);
+    }
+    // Twin: while the system refuses the thread, no loupe shows and the edits go on.
+    assert!(!ctl.state.borrow().loupe_shown());
+    let rendered = ctl.state.borrow().renders();
+    assert!(rendered > 1);
+    drop(refusing);
+    // The same photo on the same settings, asked again as its tab is picked again.
+    panel.invoke_tab_picked(PanelTab::Details);
+    rig.until("the loupe", Duration::from_secs(60), || {
+        rig.pump();
+        ctl.state.borrow().loupe_shown()
+    });
+    let refusing = oni_settings::threads::refuse(|name| name == "together");
+    ctl.act(oni_app::Act::SelectAll);
+    rig.settle();
+    rig.settle();
+    assert_ne!(status(), "3 frames together", "twin: refused, the grid is not drawn");
+    drop(refusing);
+    w.global::<oni_app::Store>().invoke_step(exposure, 1);
+    rig.until("the grid", Duration::from_secs(60), || {
+        rig.pump();
+        status() == "3 frames together"
+    });
+}

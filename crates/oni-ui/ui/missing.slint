@@ -34,6 +34,7 @@ export global Unsaved {
 }
 
 export component UnsavedSheet inherits AskSheet {
+    card-width: SheetStyle.wide-width;
     title: Unsaved.title;
     message: Unsaved.message;
     cancel: @tr("Keep for Now");

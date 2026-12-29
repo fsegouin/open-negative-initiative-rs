@@ -4,7 +4,7 @@
 use crate::film;
 use crate::paper;
 use oni_settings::stocks::file::{self, File, FilmBlock};
-use oni_settings::stocks::{self, Catalogue, Loaded, Origin, Refusal};
+use oni_settings::stocks::{self, Catalogue, Loaded, Origin, Reason, Refusal, Why};
 use oni_settings::film::FilmType;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -29,7 +29,7 @@ pub struct Loader {
     shipped: Vec<Loaded>,
     shipped_svgs: Vec<(String, Origin, Arc<[u8]>)>,
     /// Each content's verdict: what its films derive, or why it is refused.
-    checked: HashMap<u64, Result<Vec<oni_settings::virtual_film::StockReference>, String>>,
+    checked: HashMap<u64, Result<Vec<oni_settings::virtual_film::StockReference>, Reason>>,
     /// The bytes each file was last taken with, which stand in while an edit of it is refused.
     in_use: HashMap<PathBuf, Vec<u8>>,
     told: HashSet<Refusal>,
@@ -116,7 +116,7 @@ impl Loader {
     }
 
     /// `bytes` read as the person's file at `path`, each film's profile baked and each paper's print read.
-    fn check(&mut self, path: &Path, bytes: &[u8]) -> Result<Loaded, String> {
+    fn check(&mut self, path: &Path, bytes: &[u8]) -> Result<Loaded, Reason> {
         let hash = stocks::hash(bytes);
         let mut file = file::read(bytes)?;
         let derived = match self.checked.get(&hash) {
@@ -138,7 +138,7 @@ impl Loader {
 }
 
 /// The references a file's films derive, in their order, or why one of its profiles or its print does not read.
-fn checked(file: &File) -> Result<Vec<oni_settings::virtual_film::StockReference>, String> {
+fn checked(file: &File) -> Result<Vec<oni_settings::virtual_film::StockReference>, Reason> {
     match file {
         File::Film(f) => {
             let silver = f.kind == FilmType::BlackAndWhite;
@@ -152,12 +152,12 @@ fn checked(file: &File) -> Result<Vec<oni_settings::virtual_film::StockReference
                         true => film::derive_neutral(b.profile.get()),
                         false => film::derive(b.profile.get(), b.balance, silver, reversal, couplers, b.curves.as_deref()),
                     };
-                    derived.map_err(|e| format!("the film \"{}\": {e}", b.key))
+                    derived.map_err(|e| Reason::new(Why::Profile { key: b.key.clone() }, format!("the film \"{}\": {e}", b.key)))
                 })
                 .collect()
         }
         File::Paper(p) => {
-            paper::validate(p.look.get().as_bytes())?;
+            paper::validate(p.look.get().as_bytes()).map_err(|e| Reason::new(Why::Look, e))?;
             Ok(Vec::new())
         }
     }

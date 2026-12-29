@@ -8,7 +8,7 @@ use oni_settings::migrate::Refusal;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-/// Moved at every change of the ledger's shape.
+/// Moved where an older build would misread the ledger: one it reads as newer, it neither brings nor sweeps anything after.
 pub const VERSION: i64 = 3;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -27,6 +27,10 @@ pub struct Ledger {
     /// disk comes back, dropped once gone from a disk present.
     #[serde(default)]
     pub pending: Vec<String>,
+    /// As `pending`, each folder alone: what lies below it is no place the person keeps. An older build drops it,
+    /// and each photo there is brought as it opens.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub alone: Vec<String>,
     /// Each sidecar left as it was, by its original's path: said once, taken again only once it changed.
     #[serde(default)]
     pub left: BTreeMap<String, Left>,
@@ -73,7 +77,7 @@ impl Why {
 
 impl Default for Ledger {
     fn default() -> Self {
-        Ledger { version: VERSION, support: 0, former_written: None, sidecars: 0, pending: Vec::new(), left: BTreeMap::new(), told: 0 }
+        Ledger { version: VERSION, support: 0, former_written: None, sidecars: 0, pending: Vec::new(), alone: Vec::new(), left: BTreeMap::new(), told: 0 }
     }
 }
 

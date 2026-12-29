@@ -65,9 +65,12 @@ pub fn delete(preset: &Preset, directory: &Path, discard: &mut dyn FnMut(&Path) 
     }
 }
 
-/// Takes preset files in from anywhere, as `adopting` does; unreadable files are skipped.
-pub fn importing(paths: &[PathBuf], directory: &Path) -> Vec<Preset> {
-    adopting(paths.iter().filter_map(|p| decode(&std::fs::read(p).ok()?)).collect(), directory)
+/// Takes preset files in from anywhere, as `adopting` does; one the disk will not read is among the
+/// refused, one that holds no preset is skipped.
+pub fn importing(paths: &[PathBuf], directory: &Path) -> Taken {
+    let mut refused = Vec::new();
+    let incoming = paths.iter().filter_map(|p| decode(&std::fs::read(p).map_err(|e| refused.push(e)).ok()?)).collect();
+    Taken { refused, ..adopting(incoming, directory) }
 }
 
 /// What Share Preset… writes: the preset's own file.
@@ -75,11 +78,28 @@ pub fn shareable(preset: &Preset) -> Result<String, String> {
     encode(preset)
 }
 
+/// The presets taken in, which it reads as, and the disk's refusals: of each file it would not read,
+/// and of each preset it would not write.
+#[derive(Debug, Default)]
+pub struct Taken {
+    presets: Vec<Preset>,
+    pub refused: Vec<io::Error>,
+    pub unsaved: Vec<io::Error>,
+}
+
+impl std::ops::Deref for Taken {
+    type Target = [Preset];
+
+    fn deref(&self) -> &[Preset] {
+        &self.presets
+    }
+}
+
 /// Takes presets in and never overwrites: one held already is skipped, one sharing an id with a
 /// different preset comes in under an id of its own.
-pub fn adopting(incoming: Vec<Preset>, directory: &Path) -> Vec<Preset> {
+pub fn adopting(incoming: Vec<Preset>, directory: &Path) -> Taken {
     let mut held = load(directory);
-    let mut taken = Vec::new();
+    let mut taken = Taken::default();
     for mut candidate in incoming {
         if held.iter().any(|h| h.same_look(&candidate)) {
             continue;
@@ -87,9 +107,12 @@ pub fn adopting(incoming: Vec<Preset>, directory: &Path) -> Vec<Preset> {
         if held.iter().any(|h| h.id == candidate.id) {
             candidate.id = Id::new();
         }
-        if save(&candidate, directory).is_ok() {
-            held.push(candidate.clone());
-            taken.push(candidate);
+        match save(&candidate, directory) {
+            Ok(()) => {
+                held.push(candidate.clone());
+                taken.presets.push(candidate);
+            }
+            Err(e) => taken.unsaved.push(e),
         }
     }
     taken

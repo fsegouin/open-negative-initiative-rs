@@ -74,7 +74,7 @@ impl Ctl {
             return;
         }
         let (items, computer) = (items.to_vec(), self.state.borrow().nav.computer.clone());
-        let _ = std::thread::Builder::new().name("adding".into()).spawn(move || {
+        oni_settings::threads::run("adding", move || {
             let added = looked(&items, &computer).map(|a| if first { a.opening_first() } else { a });
             with_shell(move |c| c.added(added));
         });

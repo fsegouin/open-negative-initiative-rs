@@ -306,7 +306,10 @@ impl Ctl {
             Some(Asked::Rename { id, current }) => {
                 let name = typed.trim_matches([' ', '\t']);
                 if !name.is_empty() && name != current {
-                    flat_fields::rename(&self.state.borrow().support, &id, name);
+                    let renamed = flat_fields::rename(&self.state.borrow().support, &id, name);
+                    if let Err(why) = renamed {
+                        self.advise(tr("Rename"), why.message());
+                    }
                     self.masks_changed();
                     self.publish_roll_tab();
                 }

@@ -6,6 +6,11 @@ use crate::Gear as GearGlobal;
 use oni_library::collection::{Collection, Gear};
 use oni_tldb::Kind;
 
+/// What a refused write of the collection, or of the Kit's copy, says.
+pub(super) fn gear_unkept(refused: &std::io::Error) -> String {
+    tr!("Your gear could not be saved: {error}.", error = oni_library::refusal::cause(refused))
+}
+
 impl Ctl {
     pub(super) fn wire_gear(me: &Rc<Ctl>) {
         {
@@ -47,26 +52,35 @@ impl Ctl {
             s.org.collection.take_in(Gear::Body, &bodies);
             s.org.collection.seeded = true;
         }
+        // Taken in again at the next launch where the disk refuses it.
         self.keep_gear();
     }
 
-    /// A name a hand gave a body or a lens, first in its list; kept at once, as another window may read it.
+    /// A name a hand gave a body or a lens, first in its list, kept at once; a refusal said.
     pub(in crate::app) fn note_gear(&self, gear: Gear, name: &str) {
+        self.gear_told(self.gear_noted(gear, name));
+    }
+
+    /// `note_gear`, its refusal handed back for a caller whose own notice would hide it.
+    pub(in crate::app) fn gear_noted(&self, gear: Gear, name: &str) -> Option<String> {
         let changed = self.state.borrow_mut().org.collection.note(gear, name);
-        if changed {
-            self.keep_gear();
+        if changed { self.keep_gear() } else { None }
+    }
+
+    pub(super) fn gear_told(&self, refused: Option<String>) {
+        if let Some(message) = refused {
+            self.told(tr("Something Went Wrong"), &message);
         }
     }
 
-    pub(super) fn keep_gear(&self) {
+    /// The collection written and shown; why it is not kept, in words.
+    pub(super) fn keep_gear(&self) -> Option<String> {
         let written = {
             let s = self.state.borrow();
             s.org.collection.save(&s.support)
         };
-        if let Err(e) = written {
-            crate::timing::line(&format!("the collection is not kept: {:?}", e.kind()));
-        }
         self.publish_gear();
+        written.err().map(|e| gear_unkept(&e))
     }
 
     pub(in crate::app) fn publish_gear(&self) {

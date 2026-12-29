@@ -136,6 +136,8 @@ pub struct Card {
     pub notice: Option<(String, String)>,
     /// The export under way or the last one ended, which the status bar follows.
     pub job: Option<job::Job>,
+    /// Why the camera and the lens typed did not join the collection, for the notice of the export about to start.
+    gear_unkept: Option<String>,
     /// The engine exports render on, apart from the editor's, made by the first export's own thread.
     apart: std::sync::Arc<std::sync::OnceLock<Shared>>,
     model: Rc<VecModel<ExportLine>>,
@@ -214,6 +216,7 @@ impl Card {
             quality: QualityHand::default(),
             notice: None,
             job: None,
+            gear_unkept: None,
             apart: Default::default(),
             model: Rc::new(VecModel::default()),
             papers: paper_sheet::Sheet::default(),

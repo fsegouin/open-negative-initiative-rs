@@ -84,7 +84,7 @@ impl Ctl {
             (height, import)
         };
         if let Some(job) = import {
-            let _ = std::thread::Builder::new().name("library".into()).spawn(move || {
+            oni_settings::threads::run("library", move || {
                 let (favourites, made) = job();
                 with_shell(move |c| c.library_made(favourites, made));
             });

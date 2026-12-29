@@ -19,6 +19,7 @@ use std::time::{Duration, Instant};
 mod decode;
 mod door;
 mod engine;
+pub mod undrawn;
 mod view;
 mod previews;
 mod worker;
@@ -28,6 +29,7 @@ mod histogram;
 pub use door::graph;
 pub(crate) use door::app_gpu;
 pub(crate) use door::Door;
+pub(crate) use undrawn::undrawn;
 pub use {decode::*, engine::*, view::*, previews::*, worker::*, histogram::*};
 
 #[cfg(test)]
@@ -56,6 +58,8 @@ mod inputs_tests;
 mod cadence_tests;
 #[cfg(test)]
 mod ran_tests;
+#[cfg(test)]
+mod panicked_tests;
 #[cfg(test)]
 mod tiles_tests;
 #[cfg(test)]

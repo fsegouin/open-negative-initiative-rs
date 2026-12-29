@@ -113,7 +113,7 @@ impl Ctl {
             w.global::<Scanning>().set_joins(false);
         }
         let Some(folder) = desk(|d| d.target().filter(|_| d.roll.is_none())) else { return };
-        std::thread::spawn(move || {
+        oni_settings::threads::run("scan joins", move || {
             if folder.is_dir() {
                 let shot = oni_coolscan::file::first_shot(&folder);
                 with_shell(move |c| c.scan_joined(&folder, shot));

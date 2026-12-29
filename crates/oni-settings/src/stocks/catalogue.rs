@@ -5,6 +5,7 @@ use super::file::{Describes, File, FilmBlock};
 use super::order::natural;
 use super::{Loaded, Origin, Refusal, intern};
 use super::entries::*;
+use super::reason::{Reason, Why};
 use crate::dyes::DyeSet;
 use crate::film::{FilmStockKind, FilmType};
 use crate::paper::PaperStock;
@@ -52,7 +53,7 @@ impl Catalogue {
             let kept = claims(&l.file);
             match claims(&shipped.file).into_iter().find(|c| !kept.contains(c)) {
                 Some((_, key)) => {
-                    refused.push(Refusal { name: l.name.clone(), reason: format!("it drops the key \"{key}\" the shipped {} defines", shipped.name) });
+                    refused.push(Refusal { name: l.name.clone(), reason: Reason::new(Why::Dropped { key: key.clone() }, format!("it drops the key \"{key}\" the shipped {} defines", shipped.name)) });
                     stood.push(shipped);
                     false
                 }
@@ -175,17 +176,19 @@ fn claims(file: &File) -> Vec<Claim> {
 }
 
 /// The catalogue of `files` taken whole, or the place of the first file to refuse and why.
-fn assemble(files: &[Loaded]) -> Result<Catalogue, (usize, String)> {
+fn assemble(files: &[Loaded]) -> Result<Catalogue, (usize, Reason)> {
     let mut c = Catalogue::default();
     let mut defined: HashMap<Claim, usize> = HashMap::new();
     for (at, l) in files.iter().enumerate() {
         let wanted = claims(&l.file);
         for (n, claim) in wanted.iter().enumerate() {
             if let Some(other) = defined.get(claim) {
-                return Err((at, format!("it defines the key \"{}\", as {} does", claim.1, files[*other].name)));
+                let (key, file) = (claim.1.clone(), files[*other].name.clone());
+                let words = format!("it defines the key \"{key}\", as {file} does");
+                return Err((at, Reason::new(Why::Taken { key, file }, words)));
             }
             if wanted[..n].contains(claim) {
-                return Err((at, format!("it defines the key \"{}\" twice", claim.1)));
+                return Err((at, Reason::new(Why::Twice { key: claim.1.clone() }, format!("it defines the key \"{}\" twice", claim.1))));
             }
         }
         defined.extend(wanted.into_iter().map(|c| (c, at)));
@@ -194,12 +197,7 @@ fn assemble(files: &[Loaded]) -> Result<Catalogue, (usize, String)> {
     for (at, l) in files.iter().enumerate() {
         match &l.file {
             File::Film(f) => {
-                let missing = |space: Space, key: &str| format!("it names \"{key}\", which no file defines as {}", match space {
-                    Space::Dyes => "a dye set",
-                    Space::Virtual => "a virtual film",
-                    Space::Paper => "a paper",
-                    Space::Film => "a stock",
-                });
+                let missing = |key: &str| Reason::new(Why::Undefined { key: key.into() }, format!("it names \"{key}\", which no file defines as a dye set"));
                 let parent = FilmStockKind {
                     id: intern(&f.key),
                     display_name: intern(&f.name),
@@ -217,13 +215,13 @@ fn assemble(files: &[Loaded]) -> Result<Catalogue, (usize, String)> {
                     .chain(f.developments.iter().map(|d| (&d.key, &d.name, d.iso, &d.dyes, &d.film)));
                 for (key, name, iso, dyes, film) in stocks {
                     let dyes = match dyes {
-                        Some(d) => Some(DyeSet::of(canonical_in(&defined, files, Space::Dyes, d).ok_or_else(|| (at, missing(Space::Dyes, d)))?)),
+                        Some(d) => Some(DyeSet::of(canonical_in(&defined, files, Space::Dyes, d).ok_or_else(|| (at, missing(d)))?)),
                         None => None,
                     };
                     let kind = FilmStockKind { id: intern(key), display_name: intern(name), iso, dyes, film: film.as_ref().map(|b| VirtualStock::of(intern(&b.key))), ..parent };
                     if let Some(b) = film {
-                        let reference = b.reference.ok_or_else(|| (at, format!("the film \"{}\" holds no reference", b.key)))?;
-                        let set = canonical_in(&defined, files, Space::Dyes, &b.dyes).ok_or_else(|| (at, missing(Space::Dyes, &b.dyes)))?;
+                        let reference = b.reference.ok_or_else(|| (at, Reason::new(Why::NoReference { key: b.key.clone() }, format!("the film \"{}\" holds no reference", b.key))))?;
+                        let set = canonical_in(&defined, files, Space::Dyes, &b.dyes).ok_or_else(|| (at, missing(&b.dyes)))?;
                         let profile: Arc<str> = Arc::from(b.profile.get());
                         let revision = super::mixed(l.hash, super::hash(b.key.as_bytes()));
                         c.virtuals.push(VirtualEntry {
@@ -267,7 +265,7 @@ fn assemble(files: &[Loaded]) -> Result<Catalogue, (usize, String)> {
         for film in &of {
             let named = canonical_in(&defined, files, Space::Virtual, film).and_then(|k| c.virtuals.iter().find(|v| v.stock.key() == k));
             let own = named.and_then(|v| c.dyes.iter().find(|d| d.set == v.dyes && matches!(d.source, DyeSource::Profile(_))));
-            let Some(own) = own else { return Err((at, format!("its mean names \"{film}\", which is no colour film measuring its own dyes"))) };
+            let Some(own) = own else { return Err((at, Reason::new(Why::Mean { key: film.clone() }, format!("its mean names \"{film}\", which is no colour film measuring its own dyes")))) };
             revision = super::mixed(revision, own.revision);
             sets.push(own.set);
         }

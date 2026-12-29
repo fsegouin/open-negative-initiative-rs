@@ -295,7 +295,7 @@ pub(super) fn set_aside(path: &Path) -> io::Result<PathBuf> {
             Ok(_) => {}
         }
     }
-    Err(io::Error::new(io::ErrorKind::AlreadyExists, "no free name for the orphan sidecar"))
+    Err(io::ErrorKind::AlreadyExists.into())
 }
 
 #[cfg(test)]

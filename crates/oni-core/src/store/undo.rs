@@ -78,7 +78,7 @@ impl EditorStore {
                 && open.as_deref().is_some_and(moved)
             {
                 self.history.give_back(undoing);
-                self.failure = Some(oni_i18n::tr!("Nothing was moved, as the open photo's settings could not be saved: {error}", error = error));
+                self.failure = Some(oni_i18n::tr!("Nothing was moved, as the open photo's settings must be saved first. {error}", error = error));
                 return FieldSet::EMPTY;
             }
             self.walking = Some(Walk { disk, undoing });

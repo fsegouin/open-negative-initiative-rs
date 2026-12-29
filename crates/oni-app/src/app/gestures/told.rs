@@ -160,7 +160,7 @@ impl Ctl {
     /// there, one on a disk away or refused says why.
     pub(in crate::app) fn reveal_folder(&self, folder: &str) {
         let (folder, computer) = (folder.to_owned(), self.state.borrow().nav.computer.clone());
-        let _ = std::thread::Builder::new().name("revealing".into()).spawn(move || {
+        oni_settings::threads::run("revealing", move || {
             let refused = match std::fs::metadata(&folder) {
                 Ok(_) => return system::reveal(Path::new(&folder)),
                 Err(e) => e,
@@ -173,7 +173,8 @@ impl Ctl {
                 }
                 Absence::Unplugged { volume } => tr!("“{name}” cannot be shown: its disk “{volume}” is not connected.", name = name, volume = volume),
                 Absence::Denied => tr!("“{name}” cannot be shown: ONI has no access to it.", name = name),
-                Absence::Empty | Absence::Unreadable(_) => tr!("“{name}” cannot be shown: {cause}.", name = name, cause = refusal::cause(&refused)),
+                Absence::Unreadable(cause) => tr!("“{name}” cannot be shown: {cause}.", name = name, cause = cause),
+                Absence::Empty => tr!("“{name}” cannot be shown: {cause}.", name = name, cause = refusal::cause(&refused)),
             };
             with_shell(move |c| c.told(crate::app::navigator::reveal_word(), &said));
         });

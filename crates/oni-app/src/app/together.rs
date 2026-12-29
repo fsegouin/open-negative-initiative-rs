@@ -3,8 +3,8 @@
 
 use super::*;
 use crate::render::Laid;
-use oni_settings::PipelineSettings;
-use std::sync::atomic::AtomicUsize;
+use oni_settings::{PipelineSettings, threads::Serving};
+use std::sync::{OnceLock, atomic::AtomicUsize};
 use crate::latest::Latest;
 use crate::ticket::Asked;
 
@@ -141,7 +141,7 @@ struct Ask {
 
 /// The latest grid asked, which the drawing thread takes; a newer one replaces it unseen.
 static SLOT: Latest<Ask> = Latest::new();
-static DRAWING: std::sync::Once = std::sync::Once::new();
+static DRAWING: OnceLock<Serving> = OnceLock::new();
 
 impl Ctl {
     /// Opens `paths` together around the frame just opened, or leaves any group for two frames fewer;
@@ -155,7 +155,7 @@ impl Ctl {
         // The frames' settings read off this thread; the group laid once they land.
         let (ticket, mosaic) = self.state.borrow_mut().store.together_asked();
         let read = others.clone();
-        std::thread::spawn(move || {
+        oni_settings::threads::run("together read", move || {
             let held = oni_core::store::read_together(&read, &*mosaic);
             with_shell(move |c| c.together_read(ticket, paths, others, held));
         });
@@ -355,10 +355,13 @@ impl Ctl {
 
     fn ask_grid(&self, ask: Ask) {
         let engine = self.engine.clone();
-        DRAWING.call_once(move || {
-            std::thread::Builder::new().name("together".into()).spawn(move || draw_grids(engine)).expect("together thread");
-        });
         SLOT.put(ask);
+        if !DRAWING.get_or_init(|| Serving::new("together", move || draw_grids(engine))).begun()
+            && let Some(g) = self.state.borrow_mut().together.as_mut()
+        {
+            // Refused its thread, the grid is asked again with the next render.
+            g.anew();
+        }
     }
 
     /// The frames together, their sources decoded and each grid's latency, for the bench.

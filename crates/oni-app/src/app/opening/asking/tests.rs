@@ -122,3 +122,17 @@ fn a_write_landed_before_an_opening_is_laid_reaches_the_photo() {
     assert_eq!(opened(unwatched), 0.3, "twin: the read alone holds the sidecar as it was read");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// A volume refused its reading thread has its photo read where it is asked, and its next once a thread is to be had.
+#[test]
+fn an_opening_whose_thread_is_refused_is_read_where_it_is_asked() {
+    let (root, computer) = roll("refused", true);
+    let (tx, rx) = mpsc::channel();
+    let refusing = oni_settings::threads::refuse(|name| name == "opening reads");
+    ask(&computer, &root.join("Volumes/One/A.tif"), &tx);
+    assert_eq!(rx.try_recv().as_deref(), Ok("A.tif"), "answered before the ask returns");
+    drop(refusing);
+    ask(&computer, &root.join("Volumes/One/B.tif"), &tx);
+    assert_eq!(rx.recv_timeout(Duration::from_secs(10)).as_deref(), Ok("B.tif"));
+    let _ = std::fs::remove_dir_all(&root);
+}

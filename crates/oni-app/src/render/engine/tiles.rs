@@ -29,11 +29,11 @@ impl Engine {
             let request = Request { scale: side as f64 / cw.max(ch).max(1.0), full_width: Some(negative.full_width), ..Request::default() };
             self.read_custom(settings);
             let inputs = inputs_of(&self.patches, &self.custom, settings, negative.seed, Some(&negative.preview));
-            let image = self.pipeline.image(&mut self.graph, &negative.preview, settings, &request, &inputs).map_err(|e| e.to_string())?;
+            let image = self.pipeline.image(&mut self.graph, &negative.preview, settings, &request, &inputs).map_err(undrawn)?;
             images.push(self.proof.laid(&mut self.graph, image, settings)?);
         }
         let placed: Vec<(&Image, (i32, i32))> = images.iter().enumerate().map(|(i, image)| (image, place(i, (image.extent().w, image.extent().h)))).collect();
-        self.graph.laid_out(&placed, size).map_err(|e| e.to_string())
+        self.graph.laid_out(&placed, size).map_err(undrawn)
     }
 
 }
@@ -48,12 +48,12 @@ impl Engine {
         if long > side as f64 {
             image = image.lanczos(side as f64 / long);
         }
-        let preview = self.graph.materialise_half(&image).map_err(|e| e.to_string())?;
+        let preview = self.graph.materialise_half(&image).map_err(undrawn)?;
         Ok(Negative { preview, full_width: negative.full_width, full_height: negative.full_height, undeclared: negative.undeclared, seed: negative.seed })
     }
 
     /// A picture in linear Rec. 2020 laid on the GPU as it is, for a sheet to show.
     pub fn picture(&mut self, width: u32, height: u32, pixels: &[[f32; 4]]) -> Result<Source, String> {
-        self.graph.upload_half(width, height, pixels).map_err(|e| e.to_string())
+        self.graph.upload_half(width, height, pixels).map_err(undrawn)
     }
 }

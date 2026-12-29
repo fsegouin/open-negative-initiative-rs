@@ -108,6 +108,7 @@ impl Ctl {
             c.weighing.supersede();
             c.return_gallery
         };
+        self.flight_left(crate::FlightRoute::IntoExport);
         let lone = self.lone_open(&self.export.borrow().targets);
         if !back && let Some(path) = &lone {
             self.fly_out_of_export(path);

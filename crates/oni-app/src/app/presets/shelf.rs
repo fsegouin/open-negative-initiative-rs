@@ -91,10 +91,10 @@ impl Ctl {
             return;
         }
         let s = self.state.borrow();
-        presets::retire_shipped(&presets::retired(), &presets::directory(&support), false, &mut |p: &Path| (s.discard)(p));
+        presets::retire_shipped(&presets::retired(), &presets::directory(&support), false, &mut |p: &Path| (s.discard)(p).inspect_err(|e| oni_library::refusal::logged(e)));
         drop(s);
         if let Err(e) = prefs.set(presets::RETIRED_KEY, true.into()) {
-            self.say(&tr!("The retired presets cannot be recorded: {error}", error = e));
+            self.say(&tr!("The retired presets cannot be recorded: {error}", error = oni_library::refusal::cause(&e)));
         }
     }
 

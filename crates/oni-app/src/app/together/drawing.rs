@@ -2,13 +2,12 @@
 //! laid in rows on one sheet; and a frame decoded into a tile's source.
 
 use super::*;
-use crate::latest::Taken;
 
 /// A frame decoded at half size, reduced so its crop spans a tile and laid on the GPU, unless the group
 /// `id` was left meanwhile; a RAW's half decode is the editor's, kept on disk, which the balance's copy reads.
 pub(super) fn tile_source(engine: &Shared, path: &str, id: &Asked) -> Result<Arc<Negative>, String> {
     let mosaic = oni_decode::decodes_via_mosaic(Path::new(path));
-    let settings = oni_settings::sidecar::read(Path::new(path), mosaic).map_err(|e| e.to_string())?.settings;
+    let settings = oni_settings::sidecar::read(Path::new(path), mosaic).map_err(|e| oni_library::refusal::unread_part(&e))?.settings;
     tile_decoded(engine, path, &settings, || id.current()).map(Arc::new)
 }
 
@@ -52,8 +51,7 @@ fn same(a: &Befores, b: &Befores) -> bool {
 pub(super) fn draw_grids(engine: Shared) {
     // Compare's before last drawn, kept while its frames, box and scale hold: a step moves the after alone.
     let mut kept: Option<((Asked, Window, f64, Befores), oni_graph::Source)> = None;
-    loop {
-        let Taken::Value(ask) = SLOT.take(None) else { return };
+    SLOT.serve(|ask| {
         let started = Instant::now();
         let cells: Vec<usize> = ask.tiles.iter().enumerate().filter_map(|(i, t)| t.as_ref().map(|_| i)).collect();
         let present: Vec<Laid> = ask
@@ -68,12 +66,12 @@ pub(super) fn draw_grids(engine: Shared) {
         let (scale, sheet) = (ask.scale, &ask.sheet);
         let (wx, wy, ww, wh) = ask.window;
         let size = (ww, wh);
-        let Ok(mut guard) = engine.lock() else { continue };
+        let Ok(mut guard) = engine.lock() else { return };
         let at = |i: usize, tile| {
             let (x, y) = sheet.place(cells[i], tile, scale);
             (x - wx as i32, y - wy as i32)
         };
-        let Ok(drawn) = guard.render_laid(&present, side(scale), &at, size) else { continue };
+        let Ok(drawn) = guard.render_laid(&present, side(scale), &at, size) else { return };
         // The histogram's sheet: every tile at one scale, so a zoom never moves what it counts.
         let counted = ask.counted.as_ref().and_then(|all| {
             let cells: Vec<usize> = all.iter().enumerate().filter_map(|(i, t)| t.as_ref().map(|_| i)).collect();
@@ -107,5 +105,5 @@ pub(super) fn draw_grids(engine: Shared) {
         with_shell(move |c| c.grid_landed(group, revision, at, drawn, pipeline, laid, counted, before));
         // One sheet in flight means one the GPU has run: a sheet asked sooner queues behind the last.
         engine.ran();
-    }
+    });
 }

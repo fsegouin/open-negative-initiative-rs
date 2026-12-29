@@ -12,7 +12,7 @@ use std::path::PathBuf;
 pub struct Heard {
     /// The open frame's newest write landed: its sidecar holds what it showed then.
     pub saved: bool,
-    /// The open frame's newest write refused, in the disk's words; `None` once a later one lands.
+    /// The open frame's newest write refused, and why in the reader's language; `None` once a later one lands.
     pub refused: Option<String>,
     /// Frames left whose edits a write refused since, now among the unsaved.
     pub stranded: usize,
@@ -32,8 +32,13 @@ pub(super) fn said(outcome: &Outcome) -> Option<String> {
         Outcome::Saved | Outcome::Untouched => None,
         Outcome::Away => Some(tr(UNSEEN).to_string()),
         Outcome::Another => Some(tr(ANOTHER).to_string()),
-        Outcome::Refused(why) => Some(why.clone()),
+        Outcome::Refused(why) => Some(worded(oni_i18n::current(), why)),
     }
+}
+
+/// A refusal in `language` where the catalogues hold it; as it came otherwise, the disk's worded as its write was laid.
+pub(super) fn worded(language: oni_i18n::Language, why: &str) -> String {
+    oni_i18n::translated(language, why, None).unwrap_or(why).to_string()
 }
 
 impl EditorStore {
@@ -77,7 +82,7 @@ impl EditorStore {
         match &self.writer {
             Some(writer) => writer.post(snapshot),
             None => {
-                let outcome = oni_settings::sidecar::writer::land(&snapshot);
+                let outcome = oni_settings::sidecar::writer::land_said(&snapshot, &refusal::said);
                 if outcome == Outcome::Saved {
                     (open.persisted, open.fresh) = (Some(snapshot.settings), false);
                 }
@@ -119,7 +124,7 @@ impl EditorStore {
         // Another file's at the open frame's path, a disk of the same name, answers for that file alone.
         let Some(open) = self.open.as_mut().filter(|o| o.path == path && o.stamp == snapshot.stamp) else {
             // Told when the frame had none kept before.
-            self.heard.stranded += usize::from(said(&outcome).is_some() && !kept);
+            self.heard.stranded += usize::from(!outcome.landed() && !kept);
             return;
         };
         let Some(message) = said(&outcome) else {

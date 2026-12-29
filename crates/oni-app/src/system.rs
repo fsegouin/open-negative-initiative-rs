@@ -127,10 +127,15 @@ fn guarded(path: &Path, platform: impl FnOnce(&Path) -> io::Result<()>) -> io::R
 /// A helper program started and waited for on a thread of its own, so its end leaves no zombie.
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 fn launched(mut command: std::process::Command) -> io::Result<u32> {
-    let mut child = command.spawn()?;
+    let mut child = silenced(&mut command).spawn()?;
     let id = child.id();
     std::thread::Builder::new().name("launched".into()).spawn(move || child.wait())?;
     Ok(id)
+}
+
+/// `command` kept off the app's own output: a helper names there the files it is handed, past the log's masking.
+pub(crate) fn silenced(command: &mut std::process::Command) -> &mut std::process::Command {
+    command.stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null())
 }
 
 /// A word in a window of the system's, said before the app's own window exists.

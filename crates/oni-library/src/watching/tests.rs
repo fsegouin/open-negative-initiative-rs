@@ -194,3 +194,17 @@ fn an_overflow_on_windows_is_a_rescan_of_the_folder_and_the_read_goes_on() {
     let plain = notify::Event::new(EventKind::Other).add_path(std::path::PathBuf::from("D:/Scans"));
     assert_eq!(held.touched(&plain), Touched::default());
 }
+
+#[test]
+fn a_watch_refused_its_thread_begins_at_the_next_order() {
+    let (_scratch, computer, root) = rig("watch-refused");
+    let refusing = oni_settings::threads::refuse(|name| name == "watching");
+    let watch = Watch::start(computer, Pace { quiet: Duration::from_millis(300), longest: Duration::from_secs(3) }, |_| {});
+    watch.set(vec![paths::join(&root, "Home/Scans")], Vec::new());
+    // Twin: while the system refuses it, an order leaves it unbegun.
+    assert!(!watch.serving.begun());
+    drop(refusing);
+    watch.set(vec![paths::join(&root, "Home/Scans")], Vec::new());
+    let _refusing = oni_settings::threads::refuse(|name| name == "watching");
+    assert!(watch.serving.begun(), "the order gave it its thread");
+}

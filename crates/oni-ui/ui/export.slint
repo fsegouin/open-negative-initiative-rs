@@ -103,6 +103,9 @@ export component ExportColumn inherits Scroller {
                         init => { self.tell(); }
                         changed place => { self.tell(); }
                         changed ready => { self.tell(); }
+                        // A card kept from one export to the next tells its place to each flight.
+                        property <int> flight: Flight.serial;
+                        changed flight => { self.tell(); }
                         function tell() {
                             if (self.lead) { Flight.slot = self.place; Flight.slot-ready = self.ready; }
                         }

@@ -98,4 +98,44 @@ mod tests {
         assert!(identify(&text).is_err());
         let _ = std::fs::remove_dir_all(&dir);
     }
+
+    /// The other half of the check below; it does nothing in a run of its own.
+    #[test]
+    fn the_child_reads_a_cut_file() {
+        let Some(file) = std::env::var_os("ONI_CUT_FILE") else { return };
+        let file = Path::new(&file);
+        assert!(identify(file).is_err() && describe(file).is_err());
+        if std::env::var_os("ONI_CUT_TWIN").is_some() {
+            eprintln!("{}: Unexpected end of file", file.display());
+        }
+    }
+
+    #[test]
+    fn a_cut_file_is_never_named_on_stderr() {
+        let dir = std::env::temp_dir().join(format!("oni-cut-named-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("Julie.dng");
+        // A TIFF whose tag 50752, three shorts, lies past the file's end.
+        let mut bytes = b"II*\0\x08\0\0\0\x04\0".to_vec();
+        for (tag, kind, count, value) in [(254u16, 4u16, 1u32, 0u32), (256, 4, 1, 96), (257, 4, 1, 64), (50752, 3, 3, 100_000)] {
+            bytes.extend([&tag.to_le_bytes()[..], &kind.to_le_bytes()[..], &count.to_le_bytes()[..], &value.to_le_bytes()[..]].concat());
+        }
+        bytes.extend([0; 4004]);
+        std::fs::write(&file, bytes).unwrap();
+        let said = |twin: bool| {
+            let mut run = std::process::Command::new(std::env::current_exe().unwrap());
+            run.args(["--exact", "camera::tests::the_child_reads_a_cut_file", "--nocapture"]).env("ONI_CUT_FILE", &file);
+            if twin {
+                run.env("ONI_CUT_TWIN", "1");
+            }
+            let out = run.output().unwrap();
+            assert!(out.status.success());
+            String::from_utf8_lossy(&out.stderr).into_owned()
+        };
+        let quiet = said(false);
+        assert!(!quiet.contains("Julie"), "{quiet}");
+        // Twin: the line LibRaw's own handler writes is seen.
+        assert!(said(true).contains("Julie"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

@@ -40,7 +40,7 @@ pub fn dated(date: Date) -> String {
 /// the disk refuses leaves no folder behind.
 pub fn make(name: &str, parent: &str, film: &Film) -> io::Result<String> {
     if let Some(why) = crate::names::refused(name, crate::names::Platform::THIS) {
-        return Err(io::Error::new(io::ErrorKind::InvalidInput, why));
+        return Err(crate::refusal::own(io::ErrorKind::InvalidInput, why));
     }
     let folder = paths::join(parent, name);
     std::fs::create_dir(&folder)?;

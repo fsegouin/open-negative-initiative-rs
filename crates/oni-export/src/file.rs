@@ -83,7 +83,7 @@ impl Ledger {
         let over = self.book.files.len().saturating_sub(REMEMBERED);
         self.book.files.drain(..over);
         std::fs::create_dir_all(at.parent().unwrap_or(Path::new(".")))?;
-        oni_settings::atomic::write_atomically(at, &serde_json::to_vec_pretty(&self.book).map_err(io::Error::other)?)
+        oni_library::replace_readable(at, &serde_json::to_vec_pretty(&self.book).map_err(io::Error::other)?)
     }
 }
 
@@ -171,6 +171,37 @@ mod tests {
         let mut names: Vec<String> = std::fs::read_dir(dir).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
         names.sort();
         names
+    }
+
+    #[test]
+    fn a_ledger_the_disk_will_not_read_is_never_written_over() {
+        let dir = std::env::temp_dir().join(format!("oni-export-ledger-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let kept = |name: &str, refused: bool| {
+            let support = dir.join(name);
+            std::fs::create_dir_all(&support).unwrap();
+            let (first, second) = (support.join("P1.tif"), support.join("P2.tif"));
+            std::fs::write(&first, b"one").unwrap();
+            std::fs::write(&second, b"two").unwrap();
+            Ledger::in_support(&support).note(&first).unwrap();
+            let (at, aside) = (support.join(LEDGER), support.join("aside"));
+            let mut ledger = if refused {
+                // A folder standing there refuses the read as a disk does, then the ledger reads again.
+                std::fs::rename(&at, &aside).unwrap();
+                std::fs::create_dir(&at).unwrap();
+                let unread = Ledger::in_support(&support);
+                std::fs::remove_dir(&at).unwrap();
+                std::fs::rename(&aside, &at).unwrap();
+                unread
+            } else {
+                Ledger::in_support(&support)
+            };
+            (ledger.note(&second).is_ok(), Ledger::in_support(&support).vouches(&first))
+        };
+        assert_eq!(kept("refused", true), (false, true));
+        // Twin: a ledger that reads takes the export and keeps the first.
+        assert_eq!(kept("read", false), (true, true));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

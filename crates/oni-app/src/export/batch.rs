@@ -5,6 +5,7 @@ use super::{Target, full_decode, render_full_beside};
 use crate::render::{Reading, Shared};
 use oni_export::file::Ledger;
 use oni_export::{ExifMetadata, Failure, Landing, Settings};
+use oni_settings::threads;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -60,8 +61,8 @@ struct Shelf<'a, A, E> {
     closed: bool,
 }
 
-/// `count` frames through `decode` (on `decoders` threads), `render`, then `write` here, in order; after a
-/// stop or a failure nothing starts and nothing is written. Returns the end and the most frames held.
+/// `count` frames through `decode` (on `decoders` threads), `render`, then `write` here, in order, none after a stop or
+/// a failure, which a step's panic is, as `broken` says. Returns the end and the most frames held.
 #[allow(clippy::too_many_arguments)]
 pub fn staged<A: Send, B: Send, E: Send>(
     count: usize,
@@ -71,6 +72,7 @@ pub fn staged<A: Send, B: Send, E: Send>(
     mut render: impl FnMut(usize, A) -> Result<B, E> + Send,
     mut write: impl FnMut(usize, B) -> Result<(), E>,
     mut landed: impl FnMut(usize),
+    broken: fn() -> E,
     hand: Hand,
 ) -> (End<E>, usize) {
     let decoders = decoders.max(1);
@@ -85,7 +87,7 @@ pub fn staged<A: Send, B: Send, E: Send>(
     let lock = || shelf.lock().unwrap_or_else(|e| e.into_inner());
     let end = std::thread::scope(|scope| {
         for _ in 0..decoders {
-            scope.spawn(|| {
+            let decoding = std::thread::Builder::new().name("export decode".into()).spawn_scoped(scope, || {
                 loop {
                     let i = next.fetch_add(1, Ordering::SeqCst);
                     // A decoder starts a frame only while the GPU stage is at most `decoders` frames behind it.
@@ -100,13 +102,16 @@ pub fn staged<A: Send, B: Send, E: Send>(
                     }
                     drop(s);
                     let frame = enter();
-                    let decoded = decode(i);
+                    let decoded = threads::caught(|| decode(i)).unwrap_or_else(|| Err(broken()));
                     lock().ready.insert(i, (frame, decoded));
                     turn.notify_all();
                 }
                 lock().decoders -= 1;
                 turn.notify_all();
             });
+            if decoding.is_err() {
+                lock().decoders -= 1;
+            }
         }
         let (to_writer, from_renderer) = match hand {
             Hand::Bounded => {
@@ -120,7 +125,7 @@ pub fn staged<A: Send, B: Send, E: Send>(
         };
         let (shelf, turn) = (&shelf, &turn);
         let halted = &halted;
-        scope.spawn(move || {
+        let rendering = std::thread::Builder::new().name("export render".into()).spawn_scoped(scope, move || {
             loop {
                 let mut s = shelf.lock().unwrap_or_else(|e| e.into_inner());
                 let taken = loop {
@@ -143,7 +148,7 @@ pub fn staged<A: Send, B: Send, E: Send>(
                 if halted() {
                     continue;
                 }
-                let rendered = decoded.and_then(|a| render(i, a));
+                let rendered = decoded.and_then(|a| threads::caught(|| render(i, a)).unwrap_or_else(|| Err(broken())));
                 if !to_writer.send((i, frame, rendered)) {
                     break;
                 }
@@ -151,6 +156,10 @@ pub fn staged<A: Send, B: Send, E: Send>(
             shelf.lock().unwrap_or_else(|e| e.into_inner()).closed = true;
             turn.notify_all();
         });
+        if rendering.is_err() {
+            lock().closed = true;
+            turn.notify_all();
+        }
         let (mut end, mut written) = (End::Done, 0);
         for (i, frame, rendered) in from_renderer {
             if matches!(end, End::Done) && stop.load(Ordering::SeqCst) {
@@ -159,7 +168,7 @@ pub fn staged<A: Send, B: Send, E: Send>(
             if !matches!(end, End::Done) {
                 continue;
             }
-            match rendered.and_then(|b| write(i, b)) {
+            match rendered.and_then(|b| threads::caught(|| write(i, b)).unwrap_or_else(|| Err(broken()))) {
                 Ok(()) => {
                     drop(frame);
                     written += 1;
@@ -172,8 +181,9 @@ pub fn staged<A: Send, B: Send, E: Send>(
             }
         }
         // A stop that kept every frame left from reaching the writer, while still decoding, stopped it too.
-        if matches!(end, End::Done) && written < count && stop.load(Ordering::SeqCst) {
-            end = End::Stopped;
+        if matches!(end, End::Done) && written < count {
+            // Short of its frames with no stop, the batch had no thread to make them on.
+            end = if stop.load(Ordering::SeqCst) { End::Stopped } else { End::Failed(written, broken()) };
         }
         end
     });
@@ -195,10 +205,11 @@ impl<T> Sender<T> {
 }
 
 /// `writeExport`'s files: each frame decoded whole, rendered unproofed, written and its line kept in
-/// its sidecar, the same bytes as `write_one` writes; `landed(i)` once frame i is on disk.
-pub fn write_batch(engine: &Shared, jobs: &[Job], export: &Settings, ledger: &mut Ledger, replacing: bool, stop: &AtomicBool, landed: impl FnMut(usize)) -> (End<Failure>, usize) {
+/// its sidecar, the same bytes as `write_one` writes; `landed` once frame i is on disk, with why its line is not kept.
+pub fn write_batch(engine: &Shared, jobs: &[Job], export: &Settings, ledger: &mut Ledger, replacing: bool, stop: &AtomicBool, mut landed: impl FnMut(usize, Option<String>)) -> (End<Failure>, usize) {
     let export = &super::writing(export, jobs.iter().map(|j| &j.target.settings), false);
     let ledger = Mutex::new(ledger);
+    let unkept = std::cell::Cell::new(None);
     let decode = |i: usize| {
         let job = &jobs[i];
         let held = ledger.lock().map_err(|_| Failure::Render)?;
@@ -213,10 +224,10 @@ pub fn write_batch(engine: &Shared, jobs: &[Job], export: &Settings, ledger: &mu
         let mut ledger = ledger.lock().map_err(|_| Failure::Render)?;
         oni_export::land(Landing { path: &job.destination, ledger: &mut ledger, replacing }, &bytes)?;
         drop(ledger);
-        super::keep_line(&job.target.path, &job.typed);
+        unkept.set(super::keep_line(&job.target.path, &job.typed));
         Ok(())
     };
-    staged(jobs.len(), DECODERS, stop, decode, render, write, landed, Hand::Bounded)
+    staged(jobs.len(), DECODERS, stop, decode, render, write, |i| landed(i, unkept.take()), || Failure::Render, Hand::Bounded)
 }
 
 #[cfg(test)]
@@ -245,6 +256,7 @@ mod tests {
                     stop.store(true, Ordering::SeqCst);
                 }
             },
+            || usize::MAX,
             hand,
         );
         (end, peak, written)
@@ -305,7 +317,7 @@ mod tests {
                 super::super::write_one(&engine, t, to, &export, &ExifMetadata::default(), &Default::default()).unwrap();
             }
             let jobs: Vec<Job> = targets.iter().map(|t| Job { target: t.clone(), destination: named(&many, t), metadata: ExifMetadata::default(), typed: Default::default() }).collect();
-            let (end, _) = write_batch(&engine, &jobs, &export, &mut Ledger::none(), false, &AtomicBool::new(false), |_| {});
+            let (end, _) = write_batch(&engine, &jobs, &export, &mut Ledger::none(), false, &AtomicBool::new(false), |_, _| {});
             assert_eq!(end, End::Done);
             for t in &targets {
                 let (a, b) = (undated(std::fs::read(named(&one, t)).unwrap()), undated(std::fs::read(named(&many, t)).unwrap()));
@@ -327,6 +339,30 @@ mod tests {
         off.pixels[1000] = f32::from_bits(off.pixels[1000].to_bits() + 1);
         assert_ne!(bits(&inside), bits(&off));
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// A frame whose decode, render or write panics fails the batch, and no stage is left waiting on it.
+    #[test]
+    fn a_frame_that_panics_fails_the_batch_and_holds_no_stage() {
+        const BROKEN: usize = 99;
+        let ended = |failing: Option<usize>| {
+            let (tell, told) = mpsc::channel();
+            std::thread::spawn(move || {
+                let step = |stage: usize, i: usize| {
+                    assert!(failing != Some(stage) || i != 4, "the step fails");
+                    Ok(i)
+                };
+                let stop = AtomicBool::new(false);
+                let (end, _) = staged(10, DECODERS, &stop, |i| step(0, i), |i, _| step(1, i), |i, _| step(2, i).map(drop), |_| {}, || BROKEN, Hand::Bounded);
+                let _ = tell.send(end);
+            });
+            told.recv_timeout(Duration::from_secs(10)).ok()
+        };
+        for stage in 0..3 {
+            assert_eq!(ended(Some(stage)), Some(End::Failed(4, BROKEN)), "stage {stage}");
+        }
+        // Twin: none failing, the same batch lands whole.
+        assert_eq!(ended(None), Some(End::Done));
     }
 
     #[test]

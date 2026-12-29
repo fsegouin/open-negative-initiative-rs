@@ -192,7 +192,7 @@ impl Ctl {
             s.preferences.set(WELCOME_KEY, EDITION.into()).and_then(|()| s.preferences.set(PROGRESS_KEY, serde_json::Value::Null))
         };
         if let Err(e) = written {
-            self.say(&tr!("The welcome cannot be marked seen: {error}", error = e));
+            self.say(&tr!("The welcome cannot be marked seen: {error}", error = oni_library::refusal::cause_alone(&e)));
         }
         self.wrapped_after_welcome();
         w.invoke_refocus();

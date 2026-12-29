@@ -67,6 +67,16 @@ fn own_engine(editor: &Shared) -> Shared {
     apart
 }
 
+/// `draw` on `engine`, made with `make` where there is none; a panic ends this tile alone, told as not drawn, and lets go
+/// of the engine it was met on.
+fn tile_on<T>(engine: &mut Option<Shared>, make: impl FnOnce() -> Shared, draw: impl FnOnce(&Shared) -> Result<T, String>) -> Result<T, String> {
+    let own = engine.get_or_insert_with(make);
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| draw(own))).unwrap_or_else(|_| {
+        *engine = None;
+        Err(tr("the image could not be drawn").into())
+    })
+}
+
 /// The renderer's thread for thumbnails: an edit's redraw first, then the pass's next photo, each
 /// waiting while a hand holds a control, so a drag never shares the GPU with the gallery.
 pub(super) fn paint(painter: Painter, editor: Shared, previews: Arc<Mutex<Previews>>, hands: Arc<AtomicUsize>, support: PathBuf, screen: Screen) {
@@ -154,11 +164,11 @@ pub(super) fn paint(painter: Painter, editor: Shared, previews: Arc<Mutex<Previe
                     continue;
                 }
                 seed = seed.wrapping_add(1);
-                let engine = engine.get_or_insert_with(|| own_engine(&editor));
                 kept = true;
-                let drawn = drawn(engine, &previews, &path, screen, seed, (support.as_path(), fingerprint.as_str())).and_then(|(jpeg, srgb)| {
+                let drawn = tile_on(&mut engine, || own_engine(&editor), |engine| {
+                    let (jpeg, srgb) = drawn(engine, &previews, &path, screen, seed, (support.as_path(), fingerprint.as_str()))?;
                     if let Some(jpeg) = jpeg {
-                        thumbnails::persist(&support, &fingerprint, &jpeg).map_err(|e| e.to_string())?;
+                        thumbnails::persist(&support, &fingerprint, &jpeg).map_err(|e| oni_library::refusal::cause(&e))?;
                     }
                     Ok(srgb)
                 });
@@ -202,7 +212,7 @@ type Drawn = (Option<Vec<u8>>, (Vec<u8>, usize, usize));
 pub(super) fn drawn(engine: &Shared, previews: &Arc<Mutex<Previews>>, path: &str, screen: Screen, seed: u32, (support, key): (&Path, &str)) -> Result<Drawn, String> {
     let asked = Instant::now();
     let mosaic = oni_decode::decodes_via_mosaic(Path::new(path));
-    let settings = oni_settings::sidecar::read(Path::new(path), mosaic).map_err(|e| e.to_string())?.settings;
+    let settings = oni_settings::sidecar::read(Path::new(path), mosaic).map_err(|e| oni_library::refusal::unread_part(&e))?.settings;
     if thumbnails::depicted(support, key).is_some_and(|held| thumbnails::current(&held, &settings))
         && let Some(tile) = thumbnails::load(support, key, screen)
     {
@@ -253,22 +263,29 @@ pub(super) fn read_disk(support: PathBuf, screen: Screen) -> mpsc::Sender<String
     std::thread::Builder::new()
         .name("thumbnail files".into())
         .spawn(move || {
-            let mut stack: Vec<String> = Vec::new();
-            loop {
-                if stack.is_empty() {
-                    match rx.recv() {
-                        Ok(f) => stack.push(f),
-                        Err(_) => return,
-                    }
-                }
-                stack.extend(rx.try_iter());
-                let Some(fingerprint) = stack.pop() else { continue };
+            latest_first(&rx, |fingerprint| {
                 let read = thumbnails::load(&support, &fingerprint, screen);
                 with_shell(move |c| c.disk_landed(fingerprint, read));
-            }
+            });
         })
         .expect("thumbnail files thread");
     tx
+}
+
+/// `read` on each file asked, the latest first; one that panics is left unread, as one absent is.
+fn latest_first(asked: &mpsc::Receiver<String>, mut read: impl FnMut(String)) {
+    let mut stack: Vec<String> = Vec::new();
+    loop {
+        if stack.is_empty() {
+            match asked.recv() {
+                Ok(f) => stack.push(f),
+                Err(_) => return,
+            }
+        }
+        stack.extend(asked.try_iter());
+        let Some(fingerprint) = stack.pop() else { continue };
+        oni_settings::threads::here(|| read(fingerprint));
+    }
 }
 
 #[cfg(test)]

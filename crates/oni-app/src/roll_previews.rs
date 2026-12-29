@@ -9,6 +9,7 @@ use oni_pipeline::Pipeline;
 use oni_settings::frame::FlatField;
 use oni_settings::{ConversionMode, PipelineSettings};
 use std::collections::{HashMap, VecDeque};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
@@ -194,53 +195,61 @@ fn run(queue: Arc<(Mutex<Queue>, Condvar)>, post: Post) {
                 }
             }
         };
-        if engine.is_none() {
-            engine = render::graph().map(|g| (g, Pipeline::new(), Resident::new(crate::measuring::folders())));
-        }
-        let Some((graph, pipeline, resident)) = engine.as_mut() else { continue };
-        resident.fresh();
         seed = seed.wrapping_add(1);
-        let current = |q: &Queue| q.session == session;
-        match work {
-            Work::Card(path, source, base, look) => {
-                if let Some(b) = picture(graph, pipeline, resident, &source, &rendered(&base, &look), seed) {
-                    post(session, Out::Card(path, b));
-                }
-            }
-            Work::Large(path) => {
-                let large = reduced(graph, &path, oni_measure::reader::MEASURE_SIDE).ok().map(Arc::new);
-                let (lock, wake) = &*queue;
-                let mut q = lock.lock().expect("roll previews");
-                if let Some(large) = large.filter(|_| current(&q) && q.shown.as_deref() == Some(path.as_str())) {
-                    q.large = Some((path, large));
-                    q.card_now = true;
-                    wake.notify_one();
-                }
-            }
-            Work::Decode(path) => {
-                let source = reduced(graph, &path, TILE_SIDE).ok().map(Arc::new);
-                let (lock, _) = &*queue;
-                let mut q = lock.lock().expect("roll previews");
-                let (Some(source), true) = (source, current(&q) && q.settings.contains_key(&path)) else { continue };
-                q.sources.insert(path.clone(), source.clone());
-                if q.shown.as_deref() == Some(path.as_str()) && q.large.is_none() {
-                    q.card_now = true;
-                }
-                if q.look.is_some() {
-                    q.retile.push_front(path);
-                }
-            }
-            Work::Tile(path, source, base, look) => {
-                let b = picture(graph, pipeline, resident, &source, &rendered(&base, &look), seed);
-                let (lock, _) = &*queue;
-                let fresh = { let q = lock.lock().expect("roll previews"); current(&q) && q.look.as_ref() == Some(&look) };
-                if fresh && let Some(b) = b {
-                    post(session, Out::Tile(path, b));
-                }
+        // One that panics ends alone, and the next is worked on a graph made anew.
+        if catch_unwind(AssertUnwindSafe(|| worked(&queue, &post, &mut engine, (work, session), seed))).is_err() {
+            engine = None;
+        }
+    }
+}
+
+/// One piece of work done and posted to its session, on `engine`, made where there is none.
+fn worked(queue: &(Mutex<Queue>, Condvar), post: &Post, engine: &mut Option<(Graph, Pipeline, Resident)>, (work, session): (Work, u64), seed: u32) {
+    if engine.is_none() {
+        *engine = render::graph().map(|g| (g, Pipeline::new(), Resident::new(crate::measuring::folders())));
+    }
+    let Some((graph, pipeline, resident)) = engine.as_mut() else { return };
+    resident.fresh();
+    let current = |q: &Queue| q.session == session;
+    match work {
+        Work::Card(path, source, base, look) => {
+            if let Some(b) = picture(graph, pipeline, resident, &source, &rendered(&base, &look), seed) {
+                post(session, Out::Card(path, b));
             }
         }
-        graph.purge();
+        Work::Large(path) => {
+            let large = reduced(graph, &path, oni_measure::reader::MEASURE_SIDE).ok().map(Arc::new);
+            let (lock, wake) = queue;
+            let mut q = lock.lock().expect("roll previews");
+            if let Some(large) = large.filter(|_| current(&q) && q.shown.as_deref() == Some(path.as_str())) {
+                q.large = Some((path, large));
+                q.card_now = true;
+                wake.notify_one();
+            }
+        }
+        Work::Decode(path) => {
+            let source = reduced(graph, &path, TILE_SIDE).ok().map(Arc::new);
+            let (lock, _) = queue;
+            let mut q = lock.lock().expect("roll previews");
+            let (Some(source), true) = (source, current(&q) && q.settings.contains_key(&path)) else { return };
+            q.sources.insert(path.clone(), source.clone());
+            if q.shown.as_deref() == Some(path.as_str()) && q.large.is_none() {
+                q.card_now = true;
+            }
+            if q.look.is_some() {
+                q.retile.push_front(path);
+            }
+        }
+        Work::Tile(path, source, base, look) => {
+            let b = picture(graph, pipeline, resident, &source, &rendered(&base, &look), seed);
+            let (lock, _) = queue;
+            let fresh = { let q = lock.lock().expect("roll previews"); current(&q) && q.look.as_ref() == Some(&look) };
+            if fresh && let Some(b) = b {
+                post(session, Out::Tile(path, b));
+            }
+        }
     }
+    graph.purge();
 }
 
 /// The frame's own reading off its sidecar, a lead decoding its passes laid, those a grouping holds first.
@@ -256,7 +265,7 @@ fn reading(path: &str) -> Reading {
 fn reduced(graph: &mut Graph, path: &str, side: f64) -> Result<Source, String> {
     let decoded = render::decode_for(Path::new(path), reading(path), side.ceil() as usize)?;
     let l = decoded.linear;
-    let uploaded = graph.upload(l.width as u32, l.height as u32, &l.pixels).map_err(|e| e.to_string())?;
+    let uploaded = graph.upload(l.width as u32, l.height as u32, &l.pixels).map_err(render::undrawn)?;
     drop(l.pixels);
     let long = l.width.max(l.height) as f64;
     let mut image = Image::new(&uploaded);
@@ -264,7 +273,7 @@ fn reduced(graph: &mut Graph, path: &str, side: f64) -> Result<Source, String> {
         image = oni_pipeline::stages::rebuilt_edge(image.lanczos(side / long));
     }
     let e = image.extent();
-    let pixels = graph.render(&image, e, None).map_err(|e| e.to_string())?;
+    let pixels = graph.render(&image, e, None).map_err(render::undrawn)?;
     Ok(Source { linear: Linear { width: e.w as usize, height: e.h as usize, pixels }, full_width: decoded.full_width })
 }
 

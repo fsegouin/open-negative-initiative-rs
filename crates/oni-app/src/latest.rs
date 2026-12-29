@@ -1,7 +1,9 @@
 //! The latest value asked of a thread: one waits at most, a newer one replacing it unseen, so a
 //! thread that renders never runs behind what is asked of it.
 
-use std::sync::{Arc, Condvar, Mutex};
+use oni_settings::threads;
+use std::cell::Cell;
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;
 
 pub struct Latest<T> {
@@ -88,26 +90,48 @@ impl<T> Latest<T> {
     }
 }
 
-/// A thread of its own running `work` on the latest value asked, one at a time: the values asked
-/// while it works replace one another, so a burst of asks runs it twice at most.
+impl<T> Latest<T> {
+    /// `work` on each latest value until the slot closes; one that panics ends alone, the next ones done all the same.
+    pub fn serve(&self, mut work: impl FnMut(T)) {
+        while let Taken::Value(value) = self.take(None) {
+            threads::here(|| work(value));
+        }
+    }
+}
+
+/// A thread of its own running `work` on the latest value asked, one at a time: a burst of asks runs it twice at most.
+/// While the system refuses that thread, each value is worked on where it is asked; a panic ends its piece of work alone.
 pub struct Worker<T> {
+    name: String,
     slot: Arc<Latest<T>>,
+    work: Arc<Mutex<dyn FnMut(T) + Send>>,
+    served: Cell<bool>,
 }
 
 impl<T: Send + 'static> Worker<T> {
-    pub fn spawn(name: &str, mut work: impl FnMut(T) + Send + 'static) -> Worker<T> {
-        let slot = Arc::new(Latest::new());
-        let taken = slot.clone();
-        let _ = std::thread::Builder::new().name(name.into()).spawn(move || {
-            while let Taken::Value(value) = taken.take(None) {
-                work(value);
-            }
-        });
-        Worker { slot }
+    pub fn spawn(name: &str, work: impl FnMut(T) + Send + 'static) -> Worker<T> {
+        let worker = Worker { name: name.into(), slot: Arc::new(Latest::new()), work: Arc::new(Mutex::new(work)), served: Cell::new(false) };
+        worker.served.set(worker.started());
+        worker
+    }
+
+    fn started(&self) -> bool {
+        let (taken, work) = (self.slot.clone(), self.work.clone());
+        threads::started(&self.name, move || {
+            let mut work = work.lock().unwrap_or_else(PoisonError::into_inner);
+            taken.serve(&mut *work);
+        })
     }
 
     pub fn ask(&self, value: T) {
-        self.slot.put(value);
+        if !self.served.get() {
+            self.served.set(self.started());
+        }
+        if self.served.get() {
+            self.slot.put(value);
+        } else {
+            threads::here(|| (self.work.lock().unwrap_or_else(PoisonError::into_inner))(value));
+        }
     }
 }
 
@@ -153,6 +177,47 @@ mod tests {
         assert_eq!(last, 20, "the latest value asked is the one worked on last");
         // Twin: a thread for each ask runs it every time.
         assert_eq!(runs(false).0, 20);
+    }
+
+    #[test]
+    fn a_worker_whose_thread_is_refused_works_where_it_is_asked_until_it_has_one() {
+        let refusing = threads::refuse(|name| name == "check");
+        let (done, at) = std::sync::mpsc::channel();
+        let worker = Worker::spawn("check", move |v: usize| done.send((v, std::thread::current().id())).unwrap());
+        worker.ask(1);
+        worker.ask(2);
+        let here = std::thread::current().id();
+        assert_eq!(at.try_iter().collect::<Vec<_>>(), [(1, here), (2, here)]);
+        drop(refusing);
+        worker.ask(3);
+        let (value, there) = at.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert!(value == 3 && there != here, "a thread to be had again takes it");
+        // Twin: a value laid in a slot no thread takes waits for good.
+        let slot = Latest::new();
+        slot.put(1);
+        assert!(slot.waiting());
+    }
+
+    #[test]
+    fn a_piece_of_work_that_panics_leaves_its_thread_to_the_next() {
+        let (done, at) = std::sync::mpsc::channel();
+        let worker = Worker::spawn("check", move |v: usize| {
+            done.send((v, std::thread::current().id())).unwrap();
+            assert!(v != 1, "the work fails");
+        });
+        let next = || at.recv_timeout(Duration::from_secs(10)).unwrap();
+        worker.ask(1);
+        let (first, there) = next();
+        worker.ask(2);
+        assert_eq!((first, next()), (1, (2, there)), "the same thread works on");
+        // Twin: a thread whose work is not held ends on the panic, the values after it waiting for good.
+        let slot = Arc::new(Latest::new());
+        let taken = slot.clone();
+        slot.put(1);
+        let bare = std::thread::spawn(move || while let Taken::Value(v) = taken.take(None) { assert!(v != 1, "the work fails") });
+        assert!(bare.join().is_err());
+        slot.put(2);
+        assert!(slot.waiting());
     }
 
     #[test]

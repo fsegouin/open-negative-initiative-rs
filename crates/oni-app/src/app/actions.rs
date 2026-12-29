@@ -180,7 +180,7 @@ impl Ctl {
     pub(super) fn remember(&self, key: &str, value: serde_json::Value) {
         let written = self.state.borrow_mut().preferences.set(key, value);
         if let Err(e) = written {
-            self.say(&tr!("The preference cannot be kept: {e}", e = e));
+            self.say(&tr!("The preference cannot be kept: {e}", e = oni_library::refusal::cause_alone(&e)));
         }
     }
 

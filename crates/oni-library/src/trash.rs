@@ -40,10 +40,22 @@ pub fn mark(files: &[String], date: Option<Date>, mosaic: &dyn Fn(&Path) -> bool
             Ok(true) => out.done.push(path.clone()),
             Ok(false) | Err(sidecar::Error::Newer) => out.refused.push(path.clone()),
             Err(sidecar::Error::Unreachable) => out.unreachable.push(path.clone()),
-            Err(e) => out.failed.push((path.clone(), refusal::said(&e))),
+            Err(e) => out.failed.push((path.clone(), unwritten(&e))),
         }
     }
     out
+}
+
+/// Why a mark did not land, inside a sentence that names its file as not written.
+fn unwritten(error: &sidecar::Error) -> String {
+    match error {
+        sidecar::Error::Io(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
+            refusal::logged(e);
+            tr("permission denied").into()
+        }
+        sidecar::Error::Io(e) => refusal::cause(e),
+        other => refusal::unread_part(other),
+    }
 }
 
 /// Names at most this many failed files, then counts the rest.

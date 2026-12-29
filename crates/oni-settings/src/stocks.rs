@@ -5,12 +5,14 @@ pub mod file;
 mod catalogue;
 mod entries;
 mod order;
+mod reason;
 #[cfg(test)]
 mod tests;
 
 pub use catalogue::*;
 pub use entries::*;
 pub use order::natural;
+pub use reason::{Reason, Why};
 
 use std::collections::HashSet;
 use std::path::PathBuf;
@@ -46,7 +48,7 @@ pub struct Loaded {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Refusal {
     pub name: String,
-    pub reason: String,
+    pub reason: Reason,
 }
 
 /// Two hashes as one.

@@ -191,3 +191,39 @@ pub(crate) fn the_mask_library_loads_renames_shows_remembers_and_moves_a_photo_o
     assert!(w.global::<App>().get_gallery() && ctl.state.borrow().open_path().is_none(), "none left, the gallery");
     assert!(ctl.state.borrow().split().is_none(), "Compare left with the editor");
 }
+
+pub(crate) fn a_name_the_disk_will_not_keep_is_told() {
+    let root = common::Root::new("masks-unkept");
+    let (scans, support) = (root.scans(), root.support());
+    common::linear_tiff(&scans.join("A.tif"), 96, 64, 0.8);
+    let panel_file = root.join("Rig/panel.tif");
+    common::linear_tiff(&panel_file, 120, 80, 0.9);
+    let options = |o: &mut oni_app::app::Options| o.mask_picker = Box::new(move || Some(panel_file.clone()));
+    let Some(app) = common::launch(root).with(options).show() else { return };
+    let common::App { rig, shell, .. } = &app;
+    let w = &shell.window;
+    let (panel, dialog, advice) = (w.global::<PanelState>(), w.global::<MaskDialog>(), w.global::<Advice>());
+    app.edit_first();
+    rig.pump();
+    panel.invoke_load_mask();
+    rig.until("the panel loaded", Duration::from_secs(60), || !panel.get_loading_mask());
+    let renamed = |name: &str| {
+        panel.invoke_rename_mask();
+        dialog.set_text(name.into());
+        rig.pump();
+        rig.key("\n");
+        rig.pump();
+    };
+    // Twin: a name the list takes is told by nothing.
+    renamed("Easel");
+    assert!(!advice.get_shown() && panel.get_mask_title() == "Easel");
+    panel.invoke_rename_mask();
+    dialog.set_text("Bench".into());
+    rig.pump();
+    // The list gone while the sheet stands: the mask has no line to name.
+    std::fs::remove_file(support.join("FlatFields/masks.json")).unwrap();
+    rig.key("\n");
+    rig.pump();
+    assert!(advice.get_shown() && advice.get_title() == "Rename");
+    assert_eq!(advice.get_message(), flat_fields::Failure::Unwritable.message());
+}

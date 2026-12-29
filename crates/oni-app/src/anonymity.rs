@@ -5,6 +5,10 @@ use sha2::{Digest, Sha256};
 use std::hash::{BuildHasher, RandomState};
 use std::sync::OnceLock;
 
+mod panics;
+
+pub use panics::panicked;
+
 /// Drawn per run and never stored, so no two reports share a token.
 fn salt() -> u64 {
     static SALT: OnceLock<u64> = OnceLock::new();
@@ -48,8 +52,12 @@ fn scrubbed_line(line: &str) -> String {
 /// notice names what it speaks of and the log never does.
 pub fn unnamed(text: &str) -> String {
     const SPANS: [(char, char); 5] = [oni_i18n::NAME_MARKS, ('\u{201c}', '\u{201d}'), ('\u{ab}', '\u{bb}'), ('"', '"'), ('\u{2018}', '\u{2019}')];
-    let out = spans_out(text, &SPANS);
-    out.split(' ').map(|word| if file_named(word) { "<name>".to_string() + trailing(word) } else { word.to_string() }).collect::<Vec<_>>().join(" ")
+    files_out(&spans_out(text, &SPANS))
+}
+
+/// Every file name of `text` as `<name>`.
+fn files_out(text: &str) -> String {
+    text.split(' ').map(|word| if file_named(word) { "<name>".to_string() + trailing(word) } else { word.to_string() }).collect::<Vec<_>>().join(" ")
 }
 
 /// Each span between a pair of marks as `<name>`.
@@ -155,6 +163,51 @@ mod tests {
     /// The writes to stderr outside the log's thread, which alone masks what a line names.
     fn stderr_writes(source: &str) -> usize {
         source.matches("io::stderr()").count()
+    }
+
+    /// The lines of `source` but each item under `#[cfg(test)]`, which ends on its own line or on a brace at its indent.
+    fn shipped(source: &str) -> Vec<&str> {
+        let (mut kept, mut lines) = (Vec::new(), source.lines());
+        while let Some(line) = lines.next() {
+            let Some(indent) = line.strip_suffix("#[cfg(test)]") else {
+                kept.push(line);
+                continue;
+            };
+            let item = lines.by_ref().find(|l| !l.trim_start().starts_with(['#', '/'])).unwrap_or_default();
+            if !item.ends_with([';', '}', ',']) {
+                lines.by_ref().find(|l| l.strip_prefix(indent).is_some_and(|l| l.starts_with('}')));
+            }
+        }
+        kept
+    }
+
+    /// Lines of `source`, its checks left out, that hand a notice an error's own words, which no catalogue holds.
+    fn raw_errors(source: &str) -> Vec<&str> {
+        let bare = |line: &str, marks: &[&str]| marks.iter().any(|mark| line.contains(mark));
+        let raw = |line: &&str| bare(line, &["| e.to_string()", "(e.to_string()", "(&e.to_string()"]) || (line.contains("tr!(") && bare(line, &[" = e)", " = e,", " = &e)"]));
+        shipped(source).into_iter().filter(raw).map(str::trim).collect()
+    }
+
+    #[test]
+    fn no_notice_shows_an_error_s_own_words() {
+        // These hand theirs to the log alone.
+        let sources = sources_but(&["canvas_gpu.rs", "gear.rs", "kit/cards.rs"]);
+        let shown = |path: &std::path::Path| {
+            let inside = path.strip_prefix(concat!(env!("CARGO_MANIFEST_DIR"), "/src")).unwrap();
+            ["app", "render", "phone.rs", "web.rs", "adobe_dng.rs", "proof.rs", "roll_previews.rs"].iter().any(|kept| inside.starts_with(kept))
+        };
+        let found: Vec<_> = sources.iter().filter(|(path, _)| shown(path)).flat_map(|(path, text)| raw_errors(text).into_iter().map(move |line| (path, line))).collect();
+        assert!(found.is_empty(), "words `oni_library::refusal` gives in the reader's language: {found:#?}");
+        // Twin: both ways of showing them are caught, and an error put in words is not.
+        assert_eq!(raw_errors("self.say(&tr!(\"Not kept: {error}\", error = e));").len(), 1);
+        assert_eq!(raw_errors("work().map_err(|e| e.to_string())?;").len(), 1);
+        // One after a check's item is the app's still, one inside it the check's own.
+        let raw = "work().map_err(|e| e.to_string())?;";
+        for item in ["mod probe;", "#[path = \"probe.rs\"]\nmod probe;", "fn probe() {\n    work()\n}"] {
+            assert_eq!(raw_errors(&format!("#[cfg(test)]\n{item}\n{raw}")).len(), 1, "{item}");
+        }
+        assert!(raw_errors(&format!("#[cfg(test)]\nmod tests {{\n    {raw}\n}}")).is_empty());
+        assert!(raw_errors("self.say(&tr!(\"Not kept: {error}\", error = refusal::cause(&e)));").is_empty());
     }
 
     #[test]

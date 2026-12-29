@@ -74,3 +74,69 @@ fn edits_kept_for_a_card_away_never_land_on_another_card_of_the_same_name() {
     assert_eq!(vignette(&a), Some(0.5));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A photo left whose write panics is told as any refused one: counted, named among the unsaved with its edits, its words
+/// in every language, and a retry lays them.
+#[test]
+fn a_photo_whose_write_panics_is_told_and_a_retry_lays_it() {
+    use oni_settings::sidecar::writer::{Disk, Snapshot, Writer, land};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let (dir, paths) = super::written_off::photos("panicked", &["A.tif", "B.tif"]);
+    let (a, b) = (&paths[0], &paths[1]);
+    let panicked = AtomicBool::new(false);
+    let disk: std::sync::Arc<Disk> = std::sync::Arc::new(move |s: &Snapshot| {
+        assert!(panicked.swap(true, Ordering::Relaxed), "a disk call fails");
+        land(s)
+    });
+    let writer = Writer::on(disk, |_| None, || {});
+    let mut store = EditorStore::new(Archive::new(paths.clone(), |_: &Path| false));
+    store.attach_writer(writer.clone());
+    store.open(a).unwrap();
+    store.apply_at(Command::Set { knob: Knob::Vignette, value: 0.5 }, 0.0);
+    store.open(b).unwrap();
+    writer.settle(&[Path::new(a)]);
+    assert_eq!(store.take_heard().stranded, 1);
+    let unsaved = store.unsaved();
+    assert_eq!(unsaved.iter().map(|u| (&u.path, Knob::Vignette.get(&u.settings))).collect::<Vec<_>>(), [(a, 0.5)]);
+    for language in [oni_i18n::Language::French, oni_i18n::Language::Spanish] {
+        assert!(oni_i18n::translated(language, &unsaved[0].message, None).is_some(), "{language:?} lacks its words");
+    }
+    assert!(!super::written_off::on_disk(a));
+    store.retry_unsaved(None);
+    writer.settle(&[Path::new(a)]);
+    assert_eq!(Knob::Vignette.get(&super::written_off::filed(a)), 0.5);
+    // Twin: laid, it is told no more.
+    assert!(store.unsaved().is_empty() && store.take_heard().stranded == 0);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A panic's refusal, kept in English by the writer, reads in the person's language; the host's own words pass.
+#[test]
+fn a_write_that_panicked_is_refused_in_the_reader_s_language() {
+    use super::super::posting::worded;
+    use oni_i18n::Language;
+    let unwritten = "The file could not be written.";
+    assert_eq!(worded(Language::French, unwritten), "Le fichier n’a pas pu être écrit.");
+    assert_eq!(worded(Language::Spanish, unwritten), "No se pudo escribir el archivo.");
+    // Twin: words no catalogue holds come through as they were laid.
+    assert_eq!(worded(Language::French, "Le disque est parti."), "Le disque est parti.");
+}
+
+/// The open frame's edits refused by its disk, said in the reader's words whether the store writes them itself or posts
+/// its versions.
+#[cfg(unix)]
+#[test]
+fn a_refused_settings_file_is_told_in_words_of_oni_s() {
+    use std::os::unix::fs::PermissionsExt;
+    let (mut store, dir) = fresh("refused-words");
+    let locked = |mode: u32| std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(mode)).unwrap();
+    store.apply_at(Command::Set { knob: Knob::Vignette, value: 0.5 }, 0.0);
+    locked(0o555);
+    let told = store.flush();
+    let raw = sidecar::flush(store.settings(), store.path().map(Path::new), None, true);
+    locked(0o755);
+    assert_eq!(told.as_deref(), Some("Not saved: it cannot be written to."));
+    // Twin: the settings crate alone gives the system's own words.
+    assert!(raw.is_some_and(|raw| raw.contains("os error")));
+    let _ = std::fs::remove_dir_all(&dir);
+}

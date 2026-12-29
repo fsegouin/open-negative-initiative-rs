@@ -52,7 +52,7 @@ impl Ctl {
             });
             s.balancing.follow = following.get().then(|| path.to_string());
             let away = matches!(opened, Err(oni_settings::sidecar::Error::Held(oni_settings::migrate::Refusal::Away)));
-            let opened = opened.err().map(|e| oni_library::refusal::said(&e));
+            let opened = opened.err().map(|e| oni_library::refusal::said_unread(&e));
             s.route.armed = armed.get();
             // A frame of its own: nothing the canvas asked of the last one, its distributions included, stands under it.
             let reading = render::Reading::of(s.store.settings());
@@ -203,7 +203,7 @@ impl Ctl {
         let away = self.state.borrow_mut().frame_for(path).is_some_and(|f| std::mem::take(&mut f.away));
         if away {
             let path = path.to_string();
-            std::thread::spawn(move || {
+            oni_settings::threads::run("downloaded", move || {
                 crate::migration::bring(&path);
                 let mosaic = oni_decode::decodes_via_mosaic(Path::new(&path));
                 let still = oni_settings::sidecar::read(Path::new(&path), mosaic).is_ok_and(|l| l.held_back == Some(oni_settings::migrate::Refusal::Away));

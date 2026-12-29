@@ -31,6 +31,8 @@ fn a_mark_that_fails_on_one_sidecar_names_it_beside_a_refused_one() {
         mode(&locked, 0o755);
         return;
     }
+    static LOGGED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+    oni_library::refusal::log_to(|line| LOGGED.lock().unwrap().push(line.into()));
     let files: Vec<String> = [&newer, &blocked, &gone].iter().map(|p| p.to_string_lossy().into_owned()).collect();
     let outcome = trash::mark(&files, Some(Date::from_unix_seconds(1.0)), &|_| true);
     assert_eq!((outcome.refused.len(), outcome.unreachable.len(), outcome.failed.len()), (1, 1, 1));
@@ -38,6 +40,8 @@ fn a_mark_that_fails_on_one_sidecar_names_it_beside_a_refused_one() {
     assert!(said.contains("a newer version of ONI"), "{said}");
     assert!(said.contains("cannot be found"), "{said}");
     assert!(said.contains("B.NEF.json") && said.contains("ermission denied"), "names the file and its cause: {said}");
+    let logged = LOGGED.lock().unwrap().iter().filter(|line| line.contains("Permission denied")).count();
+    assert_eq!(logged, 1, "the system's words are logged once");
     assert!(!url_for(&gone).exists(), "no sidecar beside a missing original");
     // Twin: the card writable again, the same mark lands and says nothing.
     mode(&locked, 0o755);
@@ -79,5 +83,22 @@ fn a_photo_held_back_in_an_earlier_format_says_its_own_reason() {
     assert_eq!(std::fs::read(url_for(&held)).unwrap(), old, "left as it was");
     // Twin: the newer file's reason is said apart from it.
     assert!(said.contains("a newer version of ONI"), "{said}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_settings_file_that_does_not_read_is_named_with_a_cause_that_fits_its_sentence() {
+    let dir = scratch("trash-broken");
+    let photo = dir.join("A.NEF");
+    std::fs::write(&photo, b"").unwrap();
+    std::fs::write(url_for(&photo), b"{\"version\": ").unwrap();
+    let files = [photo.to_string_lossy().into_owned()];
+    let outcome = trash::mark(&files, Some(Date::from_unix_seconds(1.0)), &|_| true);
+    let said = trash::report(&outcome, false).unwrap();
+    assert!(said.contains("A.NEF.json") && said.contains("could not be written (its settings file cannot be read)"), "{said}");
+    assert!(!said.contains(".)"), "a stop inside the parentheses: {said}");
+    // Twin: the sentence a refusal is alone would carry its stop inside.
+    let alone = oni_library::refusal::said(&oni_settings::sidecar::Error::Codec(oni_settings::document::Failure::NotAnObject));
+    assert!(format!("({alone})").contains(".)"));
     let _ = std::fs::remove_dir_all(&dir);
 }

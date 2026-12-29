@@ -139,3 +139,36 @@ fn a_trusted_phone_is_written_once_and_read_back() {
     assert_ne!(Identity::generate().public(), a);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_key_or_a_list_the_disk_will_not_read_is_never_made_anew() {
+    let dir = std::env::temp_dir().join(format!("oni-app-phone-unread-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let key = folder(&dir).join("host.key");
+    // A folder standing there refuses the read as a disk does.
+    std::fs::create_dir_all(&key).unwrap();
+    assert_eq!(identity(&dir).err().as_deref(), Some(tr("this computer's key for the phones cannot be read")));
+    // Twin: none there, one is made, and the next launch reads it.
+    std::fs::remove_dir(&key).unwrap();
+    let made = identity(&dir).unwrap().public();
+    assert_eq!(identity(&dir).unwrap().public(), made);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let phone = || Identity::generate().public();
+        let at = |mode| std::fs::set_permissions(trusted_path(&dir), std::fs::Permissions::from_mode(mode)).unwrap();
+        trust(&dir, phone()).unwrap();
+        at(0o000);
+        // Under root every file reads: there is nothing to refuse.
+        if std::fs::read(trusted_path(&dir)).is_err() {
+            assert!(trust(&dir, phone()).is_err());
+            at(0o600);
+            assert_eq!(trusted(&dir).len(), 1);
+        }
+        at(0o600);
+        // Twin: a list that reads takes one more.
+        trust(&dir, phone()).unwrap();
+        assert_eq!(trusted(&dir).len(), 2);
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

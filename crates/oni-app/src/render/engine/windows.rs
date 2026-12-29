@@ -7,7 +7,7 @@ impl Engine {
     pub fn scan_region(&mut self, full: &Source, window: [u32; 4]) -> Result<Vec<[f32; 4]>, String> {
         let e = full.extent();
         let region = Rect::new(e.x + window[0] as i32, e.y + window[1] as i32, window[2], window[3]);
-        self.graph.render(&Image::new(full), region, None).map_err(|e| e.to_string())
+        self.graph.render(&Image::new(full), region, None).map_err(undrawn)
     }
 
     /// The decoded scan over `window` with the repairs of `settings` whose patches are made laid: what a scratch or a hair is
@@ -15,9 +15,9 @@ impl Engine {
     pub fn repaired_region(&mut self, full: &Source, settings: &PipelineSettings, window: [u32; 4]) -> Result<Vec<[f32; 4]>, String> {
         self.read_custom(settings);
         let inputs = Inputs { patches: patches_for(&self.patches, settings), ..Inputs::default() };
-        let repaired = self.pipeline.patched(&mut self.graph, Image::new(full), settings, 1.0, &inputs).map_err(|e| e.to_string())?;
+        let repaired = self.pipeline.patched(&mut self.graph, Image::new(full), settings, 1.0, &inputs).map_err(undrawn)?;
         let e = repaired.extent();
         let region = Rect::new(e.x + window[0] as i32, e.y + window[1] as i32, window[2], window[3]);
-        self.graph.render(&repaired, region, None).map_err(|e| e.to_string())
+        self.graph.render(&repaired, region, None).map_err(undrawn)
     }
 }

@@ -11,6 +11,8 @@ use oni_settings::sidecar;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
+mod alone;
+
 /// Corpus sidecars of format 19 and 20 that ask no fact of their original.
 const SOURCES: [&str; 2] = ["19-rust/040-P1073163.RW2.json", "20-rust/002-DSC_6438.NEF.json"];
 
@@ -335,4 +337,49 @@ fn a_sweep_reads_again_the_rows_of_the_files_it_brings() {
     // Twin: an index the sweep does not reach keeps the scan's camera, under a sidecar date that never moved.
     assert_eq!(kept(&elsewhere).as_deref(), Some(camera));
     assert_eq!(std::fs::metadata(&side).unwrap().modified().unwrap(), dated);
+}
+
+/// A volume the system refuses a thread is swept all the same before the ledger says the sweep ended.
+#[test]
+fn a_volume_refused_its_thread_is_swept_before_the_ledger_says_so() {
+    use std::sync::{Arc, atomic::AtomicBool};
+    let scratch = Scratch::new("refused");
+    let root = scratch.0.join("Library");
+    let files = library(&root, 2, 2);
+    let place = scratch.place();
+    rooted(&place.support, &[&root]);
+    let _refusing = oni_settings::threads::refuse(|name| name == "migration volume");
+    let sweep = |alive: bool| {
+        let owed = ledger::read(&place.support).unwrap();
+        sweep::swept(&place, &owed, &Arc::default(), &Arc::new(AtomicBool::new(alive)));
+        ledger::read(&place.support).unwrap().sidecars == oni_settings::document::VERSION
+    };
+    // Twin: a sweep stopped before its volume brings nothing, and says so.
+    assert!(!sweep(false) && current(&files) == 0);
+    assert!(sweep(true));
+    assert_eq!(current(&files), files.len());
+}
+
+/// A volume whose sweep panics is owed to the next launch, the others brought meanwhile and the ledger saying which.
+#[test]
+fn a_volume_whose_sweep_panics_is_taken_again_at_the_next_launch() {
+    let _installed = super::facts::INSTALLED.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let scratch = Scratch::new("panicked");
+    let place = scratch.place();
+    let (here, disk) = (scratch.0.join("Library"), scratch.0.join("Volumes/T7"));
+    let (files, failing) = (library(&here, 1, 2), library(&disk, 1, 2));
+    rooted(&place.support, &[&here, &disk]);
+    migrate::install(Some(std::sync::Arc::new(|p: &Path, _: Option<bool>, _: &mut dyn FnMut(&migrate::Facts)| {
+        let path = p.to_string_lossy();
+        assert!(!(path.contains("oni-app-sweep-panicked-") && path.contains("T7")), "the volume's sweep fails");
+    })));
+    let brought = swept(&place);
+    let ledger = ledger::read(&place.support).unwrap();
+    migrate::install(None);
+    assert_eq!((brought, current(&files), current(&failing)), (files.len(), files.len(), 0), "one volume alone fails, once");
+    assert_eq!(ledger.sidecars, oni_settings::document::VERSION);
+    assert_eq!(ledger.pending, [oni_library::paths::canonical(&disk)], "its places stay to be swept");
+    assert_eq!((swept(&place), current(&failing)), (failing.len(), failing.len()), "the next launch brings them");
+    // Twin: swept to its end, the volume owes nothing more.
+    assert!(ledger::read(&place.support).unwrap().pending.is_empty() && sweep::start(place).is_none());
 }

@@ -80,7 +80,7 @@ impl Ctl {
             let leads: HashSet<String> = s.rows().iter().filter(|e| e.leads_passes).map(|e| e.path.clone()).collect();
             (s.nav.computer.clone(), leads)
         };
-        let _ = std::thread::Builder::new().name("presence".into()).spawn(move || {
+        oni_settings::threads::run("presence", move || {
             let found: Vec<(String, Presence)> = paths.iter().map(|p| (p.clone(), presence::of(p, &computer))).collect();
             // A lead there whose triplet lost a pass: the first one gone, by its channel.
             let passes: Vec<(String, Option<(usize, String)>)> = found

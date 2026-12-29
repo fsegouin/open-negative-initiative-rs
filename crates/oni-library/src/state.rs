@@ -26,7 +26,7 @@ pub fn read<T: DeserializeOwned>(path: &Path, current: i64) -> Read<T> {
     struct Stamp {
         version: i64,
     }
-    let bytes = match std::fs::read(path) {
+    let bytes = match crate::read_kept(path) {
         Ok(bytes) => bytes,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Read::Absent,
         Err(_) => return Read::Unreadable,
@@ -57,5 +57,5 @@ pub fn write<T: Serialize>(path: &Path, value: &T) -> std::io::Result<()> {
 
 /// What a refused write says while a newer build's file stands: the notice the person reads.
 pub fn left_newer() -> std::io::Error {
-    std::io::Error::other(oni_i18n::tr("This was last written by a newer version of ONI and is left as it is."))
+    crate::refusal::own(std::io::ErrorKind::Other, oni_i18n::tr("This was last written by a newer version of ONI and is left as it is."))
 }

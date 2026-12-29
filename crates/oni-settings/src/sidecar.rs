@@ -373,13 +373,17 @@ pub fn should_write(settings: &PipelineSettings, original: &Path) -> bool {
 
 /// Writes when there is something to write; the message of a failure, `None` otherwise.
 pub fn flush(settings: &PipelineSettings, original: Option<&Path>, persisted: Option<&PipelineSettings>, writable: bool) -> Option<String> {
-    let original = original?;
+    flushed(settings, original?, persisted, writable).err().map(|e| e.to_string())
+}
+
+/// `flush`, its refusal typed for the host to word.
+pub fn flushed(settings: &PipelineSettings, original: &Path, persisted: Option<&PipelineSettings>, writable: bool) -> Result<(), Error> {
     if !writable || Some(settings) == persisted {
-        return None;
+        return Ok(());
     }
     let _wait = crate::waits::wait("sidecar::flush");
     if !should_write(settings, original) {
-        return None;
+        return Ok(());
     }
-    write(settings, original, WriteOptions::default()).err().map(|e| e.to_string())
+    write(settings, original, WriteOptions::default())
 }

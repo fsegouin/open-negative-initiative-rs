@@ -183,7 +183,7 @@ impl Ctl {
         if looking.swap(true, Ordering::AcqRel) {
             return;
         }
-        let _ = std::thread::Builder::new().name("returning".into()).spawn(move || {
+        oni_settings::threads::run("returning", move || {
             let moved = watching::listing(&opened).is_none_or(|now| now != before);
             looking.store(false, Ordering::Release);
             with_shell(move |c| c.returned(opened, moved));
@@ -214,7 +214,7 @@ impl Ctl {
         if noting.swap(true, Ordering::AcqRel) {
             return;
         }
-        let _ = std::thread::Builder::new().name("listing".into()).spawn(move || {
+        oni_settings::threads::run("listing", move || {
             let listing = watching::listing(&opened);
             *away.lock().expect("away") = listing.map(|l| (opened, l));
             noting.store(false, Ordering::Release);

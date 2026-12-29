@@ -257,7 +257,7 @@ impl State {
         if saved.is_ok() {
             self.record_places();
         }
-        saved.err().map(|e| tr!("The library cannot be saved: {error}", error = e))
+        saved.err().map(|e| tr!("The library cannot be saved: {error}", error = oni_library::refusal::cause(&e)))
     }
 
     /// Each library folder's volume and file id read off this thread, kept by `places_noted`.

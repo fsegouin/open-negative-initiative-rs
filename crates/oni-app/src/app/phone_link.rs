@@ -16,7 +16,7 @@ impl Ctl {
         let support = self.state.borrow().support.clone();
         match Phone::start(&support, |event| with_shell(move |c| c.phone_said(event))) {
             Ok(p) => self.state.borrow_mut().phone = Some(p),
-            Err(e) => self.pairing_status(&tr!("The phone link cannot start: {error}", error = e)),
+            Err(why) => self.pairing_status(&tr!("The phone link cannot start: {error}.", error = why)),
         }
     }
 
@@ -62,8 +62,8 @@ impl Ctl {
             Some(p) => p.forget_all(),
             None => phone::forget(&support),
         };
-        if let Err(e) = done {
-            self.pairing_status(&tr!("The paired phones cannot be forgotten: {error}", error = e));
+        if let Err(why) = done {
+            self.pairing_status(&tr!("The paired phones cannot be forgotten: {error}.", error = why));
         }
         self.show_phones();
     }
@@ -87,7 +87,7 @@ impl Ctl {
                 let at: Vec<String> = code.addresses.iter().map(ToString::to_string).collect();
                 self.pairing_status(&tr!("Scan it from the phone app on the same network. One phone, two minutes · {addresses}", addresses = at.join(", ")));
             }
-            Err(e) => self.pairing_status(&tr!("The code cannot be drawn: {error}", error = e)),
+            Err(why) => self.pairing_status(&tr!("The code cannot be drawn: {error}.", error = why)),
         }
     }
 
@@ -102,7 +102,7 @@ impl Ctl {
 
     pub(super) fn pairing_status(&self, text: &str) {
         if let Some(w) = self.window() {
-            w.global::<Pairing>().set_status(text.into());
+            w.global::<Pairing>().set_status(oni_i18n::spoken(text).into());
         }
     }
 
@@ -132,10 +132,10 @@ impl Ctl {
                 self.refresh_phone();
                 self.show_code();
             }
-            phone::Event::Failed(e) => {
-                timing::line(&format!("phone link failed: {e}"));
+            phone::Event::Failed(why) => {
+                timing::line("phone link failed");
                 self.state.borrow_mut().phone = None;
-                self.pairing_status(&tr!("The phone link cannot listen: {error}", error = e));
+                self.pairing_status(&tr!("The phone link cannot listen: {error}.", error = why));
             }
             phone::Event::Host(event, receipt) => self.phone_event(event, receipt),
         }
@@ -203,10 +203,10 @@ impl Ctl {
                 if !self.state.borrow().phone.as_ref().is_some_and(|p| p.trusts(&phone)) {
                     return;
                 }
-                if let Err(e) = phone::trust(&support, phone) {
-                    self.say(&tr!("{name} is paired for this session only: {error}", name = oni_i18n::named(&name), error = e));
+                match phone::trust(&support, phone) {
+                    Ok(()) => self.pairing_status(&tr!("Paired with {name}.", name = name)),
+                    Err(why) => self.pairing_status(&tr!("{name} is paired for this session only: {error}.", name = oni_i18n::named(&name), error = why)),
                 }
-                self.pairing_status(&tr!("Paired with {name}.", name = name));
             }
             Some(Outward::Connected { phone, name, connection }) => {
                 timing::line("phone connected");

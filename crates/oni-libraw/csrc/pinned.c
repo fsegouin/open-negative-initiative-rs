@@ -16,7 +16,10 @@ static int oni_attach(libraw_data_t *lr, const char *path, void *stream)
 static libraw_data_t *oni_init(void)
 {
     libraw_data_t *lr = libraw_init(0);
-    if (lr) lr->rawparams.options = LIBRAW_RAWOPTIONS_CONVERTFLOAT_TO_INT;
+    if (!lr) return NULL;
+    lr->rawparams.options = LIBRAW_RAWOPTIONS_CONVERTFLOAT_TO_INT;
+    // LibRaw's own data-error handler writes the file's name to stderr.
+    libraw_set_dataerror_handler(lr, NULL, NULL);
     return lr;
 }
 

@@ -159,6 +159,12 @@ pub(crate) fn take(original: &Path) -> Option<(Snapshot, bool)> {
     Some((slot.snapshot.clone(), slot.refusal.is_some()))
 }
 
+/// Whether a thread has taken a write of `original`, so one posted from now is laid after it.
+#[cfg(test)]
+pub(crate) fn taken(original: &Path) -> bool {
+    slots().get(original).is_some_and(|at| at.iter().any(|w| w.flight))
+}
+
 /// How many writes have ended in this run.
 pub fn beat() -> u64 {
     BEAT.load(Ordering::Relaxed)

@@ -156,7 +156,7 @@ pub(crate) fn an_export_is_timed_stage_by_stage() {
         let stop = std::sync::atomic::AtomicBool::new(false);
         // The engine apart the surface writes on, as the app runs it.
         let apart = engine.apart().unwrap();
-        let (end, peak) = export::batch::write_batch(&apart, &jobs, &export, &mut ledger, false, &stop, |_| {});
+        let (end, peak) = export::batch::write_batch(&apart, &jobs, &export, &mut ledger, false, &stop, |_, _| {});
         assert_eq!(end, export::batch::End::Done);
         held = peak;
     }

@@ -95,14 +95,17 @@ impl Ctl {
 
     /// A sign-in's token, kept in the vault on its thread and marked on the copy.
     pub(super) fn kit_keep_token(&self, token: String) {
+        let refused = self.kit_token_kept(token);
+        self.gear_told(refused.map(|e| crate::app::organising::gear::gear_unkept(&e)));
+    }
+
+    fn kit_token_kept(&self, token: String) -> Option<std::io::Error> {
         let mut s = self.state.borrow_mut();
         let support = s.support.clone();
         let kit = &mut s.org.kit;
         kit.token = Token::Known(Some(token.clone()));
         kit.kept.signed = Some(true);
-        if let Err(e) = kit.kept.save(&support) {
-            crate::timing::line(&format!("the Kit's copy is not kept: {:?}", e.kind()));
-        }
+        let refused = kit.kept.save(&support).err();
         if let Some(worker) = &kit.vault {
             worker.run(move |vault| {
                 if let Err(e) = vault.write(&token) {
@@ -110,6 +113,7 @@ impl Ctl {
                 }
             });
         }
+        refused
     }
 
     /// The token forgotten and erased from the vault on its thread; `revoke`, the person's sign-out, also

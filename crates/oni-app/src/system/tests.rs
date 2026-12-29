@@ -113,6 +113,38 @@ fn a_helper_program_leaves_no_zombie_once_it_ends() {
     assert!(gone(pid));
 }
 
+/// The other half of the check below; it does nothing in a run of its own.
+#[cfg(target_os = "macos")]
+#[test]
+fn the_child_opens_a_file_gone() {
+    let Some(how) = std::env::var_os("ONI_HELPER_CHILD") else { return };
+    let mut open = std::process::Command::new("/usr/bin/open");
+    open.arg("/nonexistent-oni/Julie");
+    if how == "twin" {
+        assert!(!open.status().unwrap().success());
+        return;
+    }
+    let (pid, start) = (launched(open).unwrap(), std::time::Instant::now());
+    while listed(pid) {
+        assert!(start.elapsed() < Duration::from_secs(20), "the helper ends");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn a_helper_program_names_nothing_on_the_app_s_own_output() {
+    let said = |how: &str| {
+        let mut run = std::process::Command::new(std::env::current_exe().unwrap());
+        let out = run.args(["--exact", "system::tests::the_child_opens_a_file_gone", "--nocapture"]).env("ONI_HELPER_CHILD", how).output().unwrap();
+        assert!(out.status.success());
+        format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr))
+    };
+    assert!(!said("launched").contains("Julie"));
+    // Twin: the same helper as it comes names the file.
+    assert!(said("twin").contains("Julie"));
+}
+
 #[test]
 fn a_key_the_system_no_longer_holds_never_reaches_a_click() {
     assert_eq!(super::kept((true, true), Some((false, false))), (false, false), "a stuck Command and Shift dropped");

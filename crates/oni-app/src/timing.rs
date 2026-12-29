@@ -110,19 +110,20 @@ pub fn shown(title: &str, message: &str) {
     line(&format!("shown · {} · {}", crate::anonymity::unnamed(title), crate::anonymity::unnamed(message).replace('\n', " ")));
 }
 
-/// A panic's thread, message, place and backtrace written to the log, then the default hook's words:
-/// a windowed Windows build and an app opened from the Finder have no stderr to read them on.
+/// A panic's thread, message, place and backtrace written to the log, whose thread says them on stderr too, masked: the
+/// default hook would name there the files a panic speaks of.
 pub fn keep_panics() {
-    let default = std::panic::take_hook();
-    std::panic::set_hook(Box::new(move |info| {
+    std::panic::set_hook(Box::new(|info| {
         let thread = std::thread::current();
         let name = thread.name().unwrap_or("unnamed");
-        line(&format!("panic on thread {name}: {info}\n{}", std::backtrace::Backtrace::force_capture()));
-        // The log thread cannot wait on its own queue.
-        if name != "log" {
+        let said = format!("panic on thread {name}: {}\n{}", crate::anonymity::panicked(&info.to_string()), std::backtrace::Backtrace::force_capture());
+        // No thread takes the log's lines once its own has panicked: it says so itself.
+        if name == "log" {
+            let _ = writeln!(std::io::stderr().lock(), "{}", crate::anonymity::scrubbed(&said, &crate::anonymity::home()));
+        } else {
+            line(&said);
             flush();
         }
-        default(info);
     }));
 }
 

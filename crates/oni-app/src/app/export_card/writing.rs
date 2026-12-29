@@ -69,9 +69,12 @@ impl Ctl {
                 })
                 .collect()
         };
+        let mut refused = None;
         for (gear, name) in named {
-            self.note_gear(gear, &name);
+            refused = refused.or(self.gear_noted(gear, &name));
         }
+        // Said with the export's end, whose notice would hide it.
+        self.export.borrow_mut().gear_unkept = refused;
     }
 
     /// `writeExport`: in order off this thread on an engine apart, the stop honoured between files, an
@@ -118,17 +121,17 @@ impl Ctl {
         let support = self.export.borrow().support.clone();
         let journal = crate::app::year::journal_in(&support);
         let rereads = self.state.borrow().rereads.clone();
-        self.export.borrow_mut().writer.spawn("export", move || {
+        self.write_off("export", move || {
             let engine = engine();
             let mut ledger = oni_export::file::Ledger::in_support(&support);
-            let (end, _) = export::batch::write_batch(&engine, &jobs, &export, &mut ledger, replacing, &stop, |i| {
+            let (end, _) = export::batch::write_batch(&engine, &jobs, &export, &mut ledger, replacing, &stop, |i, unkept| {
                 let subject = oni_library::paths::canonical(&jobs[i].target.path);
                 journal.note(Gesture::Exported, Some(&subject), 0, 0, None, oni_settings::Date::now());
                 // The line just kept in its sidecar reaches the index on its volume's line, in turn with every gesture's
                 // rows, so the Kit counts the frame's gear.
                 rereads.run(&[subject], None);
-                with_shell(|c| {
-                    c.export.borrow_mut().progress += 1;
+                with_shell(move |c| {
+                    c.export.borrow_mut().line_landed(unkept);
                     c.publish_export();
                 });
             });
@@ -142,6 +145,15 @@ impl Ctl {
                 }
             }
             with_shell(|c| c.export_ended(job::End::Written));
+        });
+    }
+
+    /// `write` on the export's own thread; one that panics ends the export as a render that failed, its key free again.
+    pub(super) fn write_off(&self, name: &str, write: impl FnOnce() + Send + 'static) {
+        self.export.borrow_mut().writer.spawn(name, move || {
+            if oni_settings::threads::caught(write).is_none() {
+                with_shell(|c| c.export_ended(job::End::Failed(oni_export::Failure::Render.to_string())));
+            }
         });
     }
 }
@@ -162,6 +174,14 @@ fn defaulted_rolls(c: &Card, rolls: &[Option<oni_settings::Film>]) -> Vec<(Strin
 }
 
 impl Card {
+    /// A frame's file on the disk; the first line not kept is said with the export's end.
+    fn line_landed(&mut self, unkept: Option<String>) {
+        self.progress += 1;
+        if let Some(job) = self.job.as_mut() {
+            job.unkept = job.unkept.take().or(unkept);
+        }
+    }
+
     /// An export begins: the key is busy and the first line's artist and copyright are remembered.
     pub(super) fn start_writing(&mut self) {
         self.exporting = true;

@@ -102,7 +102,11 @@ pub mod roll_folder {
                 Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
                 other => other,
             },
-            Some(film) => crate::sidecar::write_atomically(&marker, encode(film).as_bytes()),
+            // A marker the disk refuses to read is no roll to the app, and is not written over as none.
+            Some(film) => match std::fs::read(&marker) {
+                Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+                _ => crate::sidecar::write_atomically(&marker, encode(film).as_bytes()),
+            },
         }
     }
 
@@ -135,6 +139,30 @@ mod tests {
         let before = r#"{"id":"6A2D4F1C-9F2B-4C1E-9B11-7F0A0E3D2C11","name":"Roll","cameraBody":"Nikon FM2"}"#;
         let read = roll_folder::decode(before.as_bytes()).expect("a marker from before reads");
         assert_eq!((read.camera_body.as_deref(), read.lens), (Some("Nikon FM2"), None));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_marker_the_disk_will_not_read_is_not_written_over() {
+        use std::os::unix::fs::PermissionsExt;
+        let folder = std::env::temp_dir().join(format!("oni-marker-unread-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        roll_folder::set_roll(Some(&Film::new("Harbour")), &folder).unwrap();
+        let marker = roll_folder::marker(&folder);
+        let at = |mode| std::fs::set_permissions(&marker, std::fs::Permissions::from_mode(mode)).unwrap();
+        let name = || roll_folder::roll(&folder).map(|r| r.name);
+        at(0o000);
+        // Under root every file reads: there is nothing to refuse.
+        if std::fs::read(&marker).is_err() {
+            assert!(roll_folder::set_roll(Some(&Film::new("Other")), &folder).is_err());
+            at(0o600);
+            assert_eq!(name().as_deref(), Some("Harbour"));
+        }
+        at(0o600);
+        // Twin: a marker that reads is written over.
+        roll_folder::set_roll(Some(&Film::new("Other")), &folder).unwrap();
+        assert_eq!(name().as_deref(), Some("Other"));
+        let _ = std::fs::remove_dir_all(&folder);
     }
 
     #[test]

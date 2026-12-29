@@ -2515,7 +2515,7 @@ msgstr "Dupliquer"
 msgid "Share…"
 msgstr "Partager…"
 
-#: crates/oni-app/src/app/presets.rs crates/oni-ui/ui/presets.slint
+#: crates/oni-app/src/app/presets.rs crates/oni-app/src/app/presets/gestures.rs crates/oni-ui/ui/presets.slint
 msgid "Copy Preset Code"
 msgstr "Copier le code du préréglage"
 
@@ -3386,13 +3386,17 @@ msgid_plural "{n} items from other folders were left out: ONI opens one folder a
 msgstr[0] "Un élément d’un autre dossier laissé de côté : ONI ouvre un dossier à la fois."
 msgstr[1] "{n} éléments d’autres dossiers laissés de côté : ONI ouvre un dossier à la fois."
 
-#: crates/oni-app/src/app/archive_view/landing.rs crates/oni-app/src/app/gallery_view.rs crates/oni-app/src/app/gestures.rs crates/oni-app/src/app/navigator/folder_menu.rs crates/oni-app/src/app/navigator/locate.rs crates/oni-app/src/app/navigator/reading.rs crates/oni-app/src/app/organising/projects.rs crates/oni-app/src/app/prepare/landing.rs crates/oni-app/src/app/presets/deck.rs
+#: crates/oni-app/src/app/archive_view/landing.rs crates/oni-app/src/app/gallery_view.rs crates/oni-app/src/app/gestures.rs crates/oni-app/src/app/navigator/folder_menu.rs crates/oni-app/src/app/navigator/locate.rs crates/oni-app/src/app/navigator/reading.rs crates/oni-app/src/app/organising/gear.rs crates/oni-app/src/app/organising/projects.rs crates/oni-app/src/app/prepare/landing.rs crates/oni-app/src/app/presets/deck.rs crates/oni-app/src/app/presets/gestures.rs crates/oni-app/src/app/presets/sheets.rs
 msgid "Something Went Wrong"
 msgstr "Un problème est survenu"
 
 #: crates/oni-app/src/app/archive_view/landing.rs crates/oni-app/src/app/navigator/locate.rs
 msgid "The library index cannot be opened"
 msgstr "L’index de la photothèque ne peut pas être ouvert"
+
+#: crates/oni-app/src/app/archive_view.rs crates/oni-app/src/app/rendering/landing.rs
+msgid "{name}: {why}"
+msgstr "{name} : {why}"
 
 #: crates/oni-app/src/app/archive_view.rs
 msgid "One photo has no thumbnail: its original cannot be reached."
@@ -3791,8 +3795,8 @@ msgid "The roll's folder could not be made: {e}"
 msgstr "Le dossier de la pellicule n’a pas pu être créé : {e}"
 
 #: crates/oni-app/src/app/gestures/disk.rs crates/oni-core/src/store/undo.rs
-msgid "Nothing was moved, as the open photo's settings could not be saved: {error}"
-msgstr "Rien n’a été déplacé, car les réglages de la photo ouverte n’ont pas pu être enregistrés : {error}"
+msgid "Nothing was moved, as the open photo's settings must be saved first. {error}"
+msgstr "Rien n’a été déplacé, car les réglages de la photo ouverte doivent d’abord être enregistrés. {error}"
 
 #: crates/oni-app/src/app/gestures/disk.rs
 msgid "Move This Photo into a New Roll?"
@@ -3865,6 +3869,10 @@ msgstr "Le développement et les nouveautés sont en pause du 15 décembre au 15
 #: crates/oni-app/src/app/help.rs
 msgid "The diagnostic log cannot open."
 msgstr "Le journal de diagnostic ne peut pas s’ouvrir."
+
+#: crates/oni-app/src/app/help.rs
+msgid "The report was not sent: {error}."
+msgstr "Le signalement n’a pas été envoyé : {error}."
 
 #: crates/oni-app/src/app/help.rs
 msgid "The note cannot be marked read: {error}"
@@ -4059,8 +4067,8 @@ msgid "“{name}” is no longer in the library. No file was touched."
 msgstr "« {name} » n’est plus dans la bibliothèque. Aucun fichier n’a été touché."
 
 #: crates/oni-app/src/app/navigator/folder_menu.rs
-msgid "The folder was not renamed, as the open photo's settings could not be saved: {error}"
-msgstr "Le dossier n’a pas été renommé, car les réglages de la photo ouverte n’ont pas pu être enregistrés : {error}"
+msgid "The folder was not renamed, as the open photo's settings must be saved first. {error}"
+msgstr "Le dossier n’a pas été renommé, car les réglages de la photo ouverte doivent d’abord être enregistrés. {error}"
 
 #: crates/oni-app/src/app/navigator/folder_menu.rs
 msgid "The folder could not be made inside “{folder}”: {cause}."
@@ -4380,6 +4388,10 @@ msgid_plural "{n} photos added to “{project}”."
 msgstr[0] "Une photo ajoutée à « {project} »."
 msgstr[1] "{n} photos ajoutées à « {project} »."
 
+#: crates/oni-app/src/app/organising/gear.rs
+msgid "Your gear could not be saved: {error}."
+msgstr "Votre matériel n’a pas pu être enregistré : {error}."
+
 #: crates/oni-app/src/app/organising/grid.rs
 msgid "Choose All Photos in the rating filter to show every photo."
 msgstr "Choisissez Toutes les photos dans le filtre des médailles pour afficher chaque photo."
@@ -4565,8 +4577,8 @@ msgstr[0] "Restaurer cette photo ?"
 msgstr[1] "Restaurer {n} photos ?"
 
 #: crates/oni-app/src/app/organising/projects.rs
-msgid "The projects could not be saved: {error}"
-msgstr "Les projets n’ont pas pu être enregistrés : {error}"
+msgid "The projects could not be saved: {error}."
+msgstr "Les projets n’ont pas pu être enregistrés : {error}."
 
 #: crates/oni-app/src/app/organising/reach.rs
 msgid "Not connected"
@@ -4699,36 +4711,36 @@ msgid "The phone disconnected"
 msgstr "Le téléphone s’est déconnecté"
 
 #: crates/oni-app/src/app/phone_link.rs
-msgid "The phone link cannot start: {error}"
-msgstr "La liaison avec le téléphone ne peut pas démarrer : {error}"
+msgid "The phone link cannot start: {error}."
+msgstr "La liaison avec le téléphone ne peut pas démarrer : {error}."
 
 #: crates/oni-app/src/app/phone_link.rs
 msgid "Connected: {phones}."
 msgstr "Connexion établie : {phones}."
 
 #: crates/oni-app/src/app/phone_link.rs
-msgid "The paired phones cannot be forgotten: {error}"
-msgstr "Les téléphones jumelés ne peuvent pas être oubliés : {error}"
+msgid "The paired phones cannot be forgotten: {error}."
+msgstr "Les téléphones jumelés ne peuvent pas être oubliés : {error}."
 
 #: crates/oni-app/src/app/phone_link.rs
 msgid "Scan it from the phone app on the same network. One phone, two minutes · {addresses}"
 msgstr "Scannez-le depuis l’app pour téléphone, sur le même réseau. Un téléphone, deux minutes · {addresses}"
 
 #: crates/oni-app/src/app/phone_link.rs
-msgid "The code cannot be drawn: {error}"
-msgstr "Le code ne peut pas être affiché : {error}"
+msgid "The code cannot be drawn: {error}."
+msgstr "Le code ne peut pas être affiché : {error}."
 
 #: crates/oni-app/src/app/phone_link.rs
-msgid "The phone link cannot listen: {error}"
-msgstr "La liaison avec le téléphone ne peut pas se mettre à l’écoute : {error}"
-
-#: crates/oni-app/src/app/phone_link.rs
-msgid "{name} is paired for this session only: {error}"
-msgstr "{name} est jumelé pour cette session seulement : {error}"
+msgid "The phone link cannot listen: {error}."
+msgstr "La liaison avec le téléphone ne peut pas se mettre à l’écoute : {error}."
 
 #: crates/oni-app/src/app/phone_link.rs
 msgid "Paired with {name}."
 msgstr "Jumelé avec {name}."
+
+#: crates/oni-app/src/app/phone_link.rs
+msgid "{name} is paired for this session only: {error}."
+msgstr "{name} est jumelé pour cette session seulement : {error}."
 
 #: crates/oni-app/src/app/phone_link.rs
 msgid "{name} connected"
@@ -4911,6 +4923,10 @@ msgid "Share Preset"
 msgstr "Partager le préréglage"
 
 #: crates/oni-app/src/app/presets/gestures.rs
+msgid "The preset code cannot be made."
+msgstr "Le code du préréglage ne peut pas être créé."
+
+#: crates/oni-app/src/app/presets/gestures.rs
 msgid "The code is incomplete or was changed on the way. Ask for it to be copied again."
 msgstr "Le code est incomplet ou a été modifié en chemin. Demandez qu’il soit copié à nouveau."
 
@@ -4935,6 +4951,10 @@ msgid "Its file goes to the Trash, where it can be put back. Photos it was appli
 msgstr "Son fichier est placé dans la Corbeille, d’où il peut être récupéré. Les photos auxquelles il a été appliqué gardent leurs réglages."
 
 #: crates/oni-app/src/app/presets/gestures.rs
+msgid "The preset cannot be saved: {error}."
+msgstr "Le préréglage ne peut pas être enregistré : {error}."
+
+#: crates/oni-app/src/app/presets/gestures.rs
 msgid "Copy a code starting with {prefix}, then paste it here."
 msgstr "Copiez un code commençant par {prefix}, puis collez-le ici."
 
@@ -4945,6 +4965,10 @@ msgstr "« {name} » figure déjà dans vos préréglages"
 #: crates/oni-app/src/app/presets/gestures.rs
 msgid "{taken} of {total} Presets Imported"
 msgstr "Préréglages importés : {taken} sur {total}"
+
+#: crates/oni-app/src/app/presets/gestures.rs crates/oni-library/src/refusal.rs crates/oni-library/src/trash.rs
+msgid "{head}: {why}"
+msgstr "{head} : {why}"
 
 #: crates/oni-app/src/app/presets/gestures.rs
 msgid "Replace “{name}” with This Photo’s Settings?"
@@ -4959,6 +4983,18 @@ msgid "One file was left out: it is already in your presets, or it is not a pres
 msgid_plural "{n} files were left out: they are already in your presets, or they are not presets."
 msgstr[0] "Un fichier a été écarté : il figure déjà dans vos préréglages, ou ce n’est pas un préréglage."
 msgstr[1] "{n} fichiers ont été écartés : ils figurent déjà dans vos préréglages, ou ce ne sont pas des préréglages."
+
+#: crates/oni-app/src/app/presets/gestures.rs
+msgid "One file could not be read"
+msgid_plural "{n} files could not be read"
+msgstr[0] "Un fichier n’a pas pu être lu"
+msgstr[1] "{n} fichiers n’ont pas pu être lus"
+
+#: crates/oni-app/src/app/presets/gestures.rs
+msgid "One preset could not be saved"
+msgid_plural "{n} presets could not be saved"
+msgstr[0] "Un préréglage n’a pas pu être enregistré"
+msgstr[1] "{n} préréglages n’ont pas pu être enregistrés"
 
 #: crates/oni-app/src/app/presets/shelf.rs
 msgid "No presets yet · + saves this photo’s settings as one"
@@ -5414,17 +5450,89 @@ msgstr "Chargement en pleine résolution"
 msgid "Auto white balance"
 msgstr "Balance des blancs automatique"
 
+#: crates/oni-app/src/app/stock_files/why.rs
+msgid "its “format” is not one this version of ONI reads"
+msgstr "son « format » n’est pas un de ceux que lit cette version d’ONI"
+
+#: crates/oni-app/src/app/stock_files/why.rs
+msgid "its “mean_of” field names no film"
+msgstr "son champ « mean_of » ne nomme aucune pellicule"
+
+#: crates/oni-app/src/app/stock_files/why.rs
+msgid "a number of its “reference” field is out of range"
+msgstr "un nombre de son champ « reference » est hors limites"
+
+#: crates/oni-app/src/app/stock_files/why.rs
+msgid "its “look” field cannot be used"
+msgstr "son champ « look » est inutilisable"
+
+#: crates/oni-app/src/app/stock_files/why.rs
+msgid "it does not read as JSON from line {line} on"
+msgstr "il ne se lit pas comme du JSON à partir de la ligne {line}"
+
+#: crates/oni-app/src/app/stock_files/why.rs
+msgid "its “{field}” field is missing"
+msgstr "il lui manque le champ « {field} »"
+
+#: crates/oni-app/src/app/stock_files/why.rs
+msgid "ONI knows no field called “{field}”"
+msgstr "ONI ne connaît aucun champ nommé « {field} »"
+
+#: crates/oni-app/src/app/stock_files/why.rs
+msgid "ONI cannot use the value on line {line}"
+msgstr "ONI ne peut pas utiliser la valeur de la ligne {line}"
+
+#: crates/oni-app/src/app/stock_files/why.rs
+msgid "the key “{key}” must hold 1 to 80 letters, digits or hyphens, and nothing else"
+msgstr "la clé « {key} » doit compter de 1 à 80 lettres, chiffres ou traits d’union, et rien d’autre"
+
+#: crates/oni-app/src/app/stock_files/why.rs
+msgid "its “{field}” field is empty or longer than 120 characters"
+msgstr "son champ « {field} » est vide ou dépasse 120 caractères"
+
+#: crates/oni-app/src/app/stock_files/why.rs
+msgid "its canister “{file}” must be the name of an SVG beside it"
+msgstr "sa cartouche « {file} » doit être le nom d’un SVG placé à côté de lui"
+
+#: crates/oni-app/src/app/stock_files/why.rs
+msgid "it replaces one of ONI's files without keeping its key “{key}”"
+msgstr "il remplace un fichier d’ONI sans en garder la clé « {key} »"
+
+#: crates/oni-app/src/app/stock_files/why.rs
+msgid "{file} already uses the key “{key}”"
+msgstr "{file} utilise déjà la clé « {key} »"
+
+#: crates/oni-app/src/app/stock_files/why.rs
+msgid "it uses the key “{key}” twice"
+msgstr "il utilise deux fois la clé « {key} »"
+
+#: crates/oni-app/src/app/stock_files/why.rs
+msgid "it names “{key}”, which no file defines"
+msgstr "il nomme « {key} », qu’aucun fichier ne définit"
+
+#: crates/oni-app/src/app/stock_files/why.rs
+msgid "its film “{key}” has no “reference” field"
+msgstr "sa pellicule « {key} » n’a pas de champ « reference »"
+
+#: crates/oni-app/src/app/stock_files/why.rs
+msgid "its “mean_of” field names “{key}”, which is not a colour film with dyes of its own"
+msgstr "son champ « mean_of » nomme « {key} », qui n’est pas une pellicule couleur ayant ses propres colorants"
+
+#: crates/oni-app/src/app/stock_files/why.rs
+msgid "the profile of its film “{key}” cannot be used"
+msgstr "le profil de sa pellicule « {key} » est inutilisable"
+
 #: crates/oni-app/src/app/stock_files.rs
 msgid "Stock files"
 msgstr "Fichiers d’émulsions"
 
 #: crates/oni-app/src/app/stock_files.rs
-msgid "{file} is not used as it stands, its last version that read stays in use: {why}"
-msgstr "{file} n’est pas pris tel quel, sa dernière version lisible reste en usage : {why}"
+msgid "{file} is not used as it stands, its last version that read stays in use: {why}."
+msgstr "{file} n’est pas pris tel quel, sa dernière version lisible reste en usage : {why}."
 
 #: crates/oni-app/src/app/stock_files.rs
-msgid "{file} is not used: {why}"
-msgstr "{file} n’est pas pris : {why}"
+msgid "{file} is not used: {why}."
+msgstr "{file} n’est pas pris : {why}."
 
 #: crates/oni-app/src/app/stock_picker/sheet.rs
 msgid "Every Brand · {n}"
@@ -5437,6 +5545,10 @@ msgstr "ONI Flat"
 #: crates/oni-app/src/app/together.rs
 msgid "{count} frames together"
 msgstr "{count} vues ensemble"
+
+#: crates/oni-app/src/app/workers.rs crates/oni-app/src/render/undrawn.rs crates/oni-app/src/render/worker.rs
+msgid "the image could not be drawn"
+msgstr "l’image n’a pas pu être dessinée"
 
 #: crates/oni-app/src/app/workers.rs
 msgid "its file is unreachable"
@@ -5465,6 +5577,10 @@ msgstr "le récapitulatif est fermé"
 #: crates/oni-app/src/app/year/cards.rs
 msgid "the window is too small"
 msgstr "la fenêtre est trop petite"
+
+#: crates/oni-app/src/app/year/cards.rs
+msgid "the card cannot be drawn"
+msgstr "la carte ne peut pas être dessinée"
 
 #: crates/oni-app/src/app/year/cards.rs
 msgid "the card cannot be encoded"
@@ -5559,6 +5675,10 @@ msgid "{n} File Already Exists in That Folder"
 msgid_plural "{n} Files Already Exist in That Folder"
 msgstr[0] "{n} fichier existe déjà dans ce dossier"
 msgstr[1] "{n} fichiers existent déjà dans ce dossier"
+
+#: crates/oni-app/src/export/line.rs
+msgid "The EXIF typed on “{name}” is not kept: {cause}."
+msgstr "Les EXIF saisis pour « {name} » ne sont pas conservés : {cause}."
 
 #: crates/oni-app/src/export.rs
 msgid "16 bits per channel"
@@ -5757,6 +5877,10 @@ msgid "{cause}\n\nThe log holds the details: {log}"
 msgstr "{cause}\n\nLe journal en donne le détail : {log}"
 
 #: crates/oni-app/src/main.rs
+msgid "ONI's window could not be opened."
+msgstr "La fenêtre d’ONI n’a pas pu s’ouvrir."
+
+#: crates/oni-app/src/main.rs
 msgid "Building the app"
 msgstr "Construction de l'app"
 
@@ -5817,6 +5941,18 @@ msgid "{n} photo missing"
 msgid_plural "{n} photos missing"
 msgstr[0] "{n} photo introuvable"
 msgstr[1] "{n} photos introuvables"
+
+#: crates/oni-app/src/phone.rs crates/oni-app/src/phone/tests.rs
+msgid "this computer's key for the phones cannot be read"
+msgstr "la clé de cet ordinateur pour les téléphones est illisible"
+
+#: crates/oni-app/src/phone.rs
+msgid "this computer's network refused it"
+msgstr "le réseau de cet ordinateur l’a refusé"
+
+#: crates/oni-app/src/phone.rs
+msgid "this computer has too many network addresses"
+msgstr "cet ordinateur a trop d’adresses réseau"
 
 #: crates/oni-app/src/picking.rs
 msgid "{verb} ({count} photos)"
@@ -5904,6 +6040,14 @@ msgstr "l’image est hors du canevas"
 msgid "the render is wider than one texture"
 msgstr "le rendu dépasse la taille d’une texture"
 
+#: crates/oni-app/src/render/undrawn.rs
+msgid "No graphics card ONI can use was found."
+msgstr "Aucune carte graphique utilisable par ONI n’a été trouvée."
+
+#: crates/oni-app/src/render/undrawn.rs
+msgid "the graphics card did not finish the image"
+msgstr "la carte graphique n’a pas terminé l’image"
+
 #: crates/oni-app/src/report.rs
 msgid "Too many reports right now. Try again in an hour."
 msgstr "Trop de signalements en ce moment. Réessayez dans une heure."
@@ -5969,8 +6113,24 @@ msgid "Generic Redscale"
 msgstr "Redscale générique"
 
 #: crates/oni-app/src/web.rs
+msgid "the site did not answer in time"
+msgstr "le site n’a pas répondu à temps"
+
+#: crates/oni-app/src/web.rs
+msgid "the site cannot be reached, check the connection"
+msgstr "le site est injoignable, vérifiez la connexion"
+
+#: crates/oni-app/src/web.rs
+msgid "the connection failed"
+msgstr "la connexion a échoué"
+
+#: crates/oni-app/src/web.rs
 msgid "the download ended before the file did"
 msgstr "le téléchargement s’est arrêté avant la fin du fichier"
+
+#: crates/oni-app/src/web.rs
+msgid "the site answered with error {code}"
+msgstr "le site a répondu par l’erreur {code}"
 
 #: crates/oni-app/src/wrapped/words.rs
 msgid "The Night Developer"
@@ -6613,6 +6773,10 @@ msgid "Another file now stands where the original was; the edits are kept for it
 msgstr "Un autre fichier se trouve désormais à la place de l’original ; les modifications restent gardées pour lui."
 
 #: crates/oni-core/src/store/paste.rs
+msgid "The settings cannot be copied."
+msgstr "Les réglages ne peuvent pas être copiés."
+
+#: crates/oni-core/src/store/paste.rs
 msgid "Paste settings"
 msgid_plural "Paste settings to {n} photos"
 msgstr[0] "Coller les réglages"
@@ -6795,6 +6959,26 @@ msgid "The photo's name is too long for a settings file beside it. Shorten the n
 msgstr "Le nom de la photo est trop long pour un fichier de réglages à côté d’elle. Raccourcissez-le pour garder ses modifications."
 
 #: crates/oni-library/src/refusal.rs
+msgid "The photo's settings file cannot be read: it is left as it is."
+msgstr "Le fichier de réglages de la photo est illisible : il est laissé tel quel."
+
+#: crates/oni-library/src/refusal.rs
+msgid "it is no longer there"
+msgstr "il n’est plus là"
+
+#: crates/oni-library/src/refusal.rs
+msgid "a newer version of ONI wrote its settings"
+msgstr "une version plus récente d’ONI a écrit ses réglages"
+
+#: crates/oni-library/src/refusal.rs
+msgid "its name is too long for a settings file"
+msgstr "son nom est trop long pour un fichier de réglages"
+
+#: crates/oni-library/src/refusal.rs
+msgid "its settings file cannot be read"
+msgstr "son fichier de réglages est illisible"
+
+#: crates/oni-library/src/refusal.rs
 msgid "This photo's settings are in an earlier format and its disk refuses to be written."
 msgstr "Les réglages de cette photo sont dans un format antérieur et son disque refuse l’écriture."
 
@@ -6826,13 +7010,37 @@ msgstr "Les réglages de cette photo sont dans un format antérieur et le fichie
 msgid "This photo's settings are in an earlier format and could not be brought up to date."
 msgstr "Les réglages de cette photo sont dans un format antérieur et n’ont pas pu être mis à jour."
 
+#: crates/oni-library/src/refusal.rs
+msgid "its settings are in an earlier format and its disk refuses to be written"
+msgstr "ses réglages sont dans un format antérieur et son disque refuse l’écriture"
+
+#: crates/oni-library/src/refusal.rs
+msgid "its settings are in an earlier format and its original could not be read"
+msgstr "ses réglages sont dans un format antérieur et son original n’a pas pu être lu"
+
+#: crates/oni-library/src/refusal.rs
+msgid "its settings are in an earlier format and its original is not downloaded"
+msgstr "ses réglages sont dans un format antérieur et son original n’est pas téléchargé"
+
+#: crates/oni-library/src/refusal.rs
+msgid "its settings are in an earlier format and this computer does not know the colour matrix it was edited under"
+msgstr "ses réglages sont dans un format antérieur et cet ordinateur ne connaît pas la matrice de couleur utilisée pour la retouche"
+
+#: crates/oni-library/src/refusal.rs
+msgid "its settings file was written for another photo of the same name"
+msgstr "son fichier de réglages a été écrit pour une autre photo du même nom"
+
+#: crates/oni-library/src/refusal.rs
+msgid "its settings are in an earlier format and its folder's Prepare the Roll file could not be read or written"
+msgstr "ses réglages sont dans un format antérieur et le fichier Préparer la pellicule de son dossier n’a pas pu être lu ou écrit"
+
+#: crates/oni-library/src/refusal.rs
+msgid "its settings are in an earlier format and could not be brought up to date"
+msgstr "ses réglages sont dans un format antérieur et n’ont pas pu être mis à jour"
+
 #: crates/oni-library/src/refusal.rs crates/oni-library/src/roll_folder/carry.rs
 msgid "another app is using it"
 msgstr "une autre app l’utilise"
-
-#: crates/oni-library/src/refusal.rs
-msgid "it is no longer there"
-msgstr "il n’est plus là"
 
 #: crates/oni-library/src/refusal.rs
 msgid "it cannot be written to"
@@ -6854,9 +7062,29 @@ msgstr "le disque est plein"
 msgid "the disk refuses that name"
 msgstr "le disque refuse ce nom"
 
-#: crates/oni-library/src/refusal.rs crates/oni-library/src/trash.rs
-msgid "{head}: {why}"
-msgstr "{head} : {why}"
+#: crates/oni-library/src/refusal.rs
+msgid "its file is damaged"
+msgstr "son fichier est endommagé"
+
+#: crates/oni-library/src/refusal.rs
+msgid "an unexpected error happened"
+msgstr "une erreur inattendue s’est produite"
+
+#: crates/oni-library/src/refusal.rs
+msgid "ONI is not allowed to read it"
+msgstr "ONI n’a pas l’autorisation de le lire"
+
+#: crates/oni-library/src/refusal.rs
+msgid "Not saved: {cause}."
+msgstr "Non enregistré : {cause}."
+
+#: crates/oni-library/src/refusal.rs
+msgid "Settings not read: {cause}."
+msgstr "Réglages non lus : {cause}."
+
+#: crates/oni-library/src/refusal.rs
+msgid "the system gave error {code}"
+msgstr "le système a renvoyé l’erreur {code}"
 
 #: crates/oni-library/src/refusal.rs
 msgid "its original cannot be found, its disk disconnected or the file moved. Nothing was changed."
@@ -6925,6 +7153,10 @@ msgstr[1] "{n} éléments n’ont pas pu être remis dans la pellicule : leur do
 #: crates/oni-library/src/state.rs
 msgid "This was last written by a newer version of ONI and is left as it is."
 msgstr "Ceci a été écrit en dernier par une version plus récente d’ONI et reste tel quel."
+
+#: crates/oni-library/src/trash.rs
+msgid "permission denied"
+msgstr "autorisation refusée"
 
 #: crates/oni-library/src/trash.rs
 msgid "{head}: a newer version of ONI wrote their settings, and this one never rewrites them."

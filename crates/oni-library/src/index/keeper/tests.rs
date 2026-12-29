@@ -105,3 +105,13 @@ fn a_drain_lets_go_a_job_stuck_past_its_silence_and_waits_for_one_that_runs() {
     assert!(asked.elapsed() >= stuck, "twin: settled waits for the job, {:?}", asked.elapsed());
     assert!(!line.busy(Duration::MAX));
 }
+
+#[test]
+fn a_keeper_refused_its_thread_opens_the_index_once_one_is_to_be_had() {
+    let refusing = oni_settings::threads::refuse(|name| name == "library index");
+    let keeper = Keeper::open(PathBuf::from(":memory:"));
+    // Twin: while the system refuses it, a job has no index.
+    assert_eq!(keeper.run(|index| index.is_some()), Some(false));
+    drop(refusing);
+    assert_eq!(keeper.run(|index| index.is_some()), Some(true));
+}

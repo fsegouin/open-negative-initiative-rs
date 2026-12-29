@@ -158,3 +158,106 @@ fn a_list_written_again_only_adds_to_the_shelf() {
     assert!(listed(&support.join("presets.json.migrated")) == first, "the archive holds the first list");
     let _ = std::fs::remove_dir_all(&support);
 }
+
+/// A later list, the archive standing already, goes only once each of its presets is on the shelf: unread it is put
+/// back, and one the shelf or its own rewrite refuses is kept whole.
+#[test]
+fn a_later_list_the_disk_will_not_give_or_take_back_is_kept() {
+    let (support, preset) = (folder("later"), named("Later"));
+    let (legacy, shelf) = (legacy_file(&support), directory(&support));
+    let staged = support.join("presets.json.taking");
+    std::fs::create_dir_all(&support).unwrap();
+    std::fs::write(support.join("presets.json.migrated"), b"[]").unwrap();
+    // A folder standing there is not read, as a list the disk refuses.
+    std::fs::create_dir(&legacy).unwrap();
+    assert_eq!(migrate::taken_over(&legacy, &shelf, &oni_settings::atomic::renamed, &oni_settings::atomic::write_atomically), 0);
+    assert!(legacy.exists() && !staged.exists(), "back in its place for the next pass");
+    std::fs::remove_dir(&legacy).unwrap();
+    // The shelf refuses the preset: the list just taken still holds it.
+    std::fs::write(&legacy, serde_json::to_vec(&elements(&[&preset])).unwrap()).unwrap();
+    std::fs::write(&shelf, b"a file where the folder goes").unwrap();
+    migrate(&legacy, &shelf);
+    assert_eq!(listed(&staged), elements(&[&preset]));
+    // Twin: with the shelf writable the preset comes in and no list is left.
+    std::fs::remove_file(&shelf).unwrap();
+    std::fs::rename(&staged, &legacy).unwrap();
+    assert_eq!(load_shelf(&support).into_iter().map(|p| p.name).collect::<Vec<_>>(), ["Later"]);
+    assert!(!legacy.exists() && !staged.exists());
+    // One preset taken, the other's place blocked, then the list's rewrite refused: it holds both still.
+    let (taken, blocked) = (named("Taken"), named("Blocked"));
+    std::fs::create_dir(shelf.join(file_name(&blocked))).unwrap();
+    std::fs::write(&legacy, serde_json::to_vec(&elements(&[&taken, &blocked])).unwrap()).unwrap();
+    let full = |_: &Path, _: &[u8]| Err(io::Error::other("disk full"));
+    assert_eq!(migrate::taken_over(&legacy, &shelf, &oni_settings::atomic::renamed, &full), 1);
+    assert_eq!(listed(&staged), elements(&[&taken, &blocked]));
+    // Twin: the rewrite allowed, it holds the blocked one alone.
+    migrate(&legacy, &shelf);
+    assert_eq!(listed(&staged), elements(&[&blocked]));
+    let _ = std::fs::remove_dir_all(&support);
+}
+
+/// A support folder whose archive stands, so any list is a later one; its shelf, list and list being taken.
+fn later(label: &str) -> (PathBuf, PathBuf, PathBuf, PathBuf) {
+    let support = folder(label);
+    std::fs::create_dir_all(&support).unwrap();
+    std::fs::write(support.join("presets.json.migrated"), b"[]").unwrap();
+    let (shelf, legacy, staged) = (directory(&support), legacy_file(&support), support.join("presets.json.taking"));
+    (support, shelf, legacy, staged)
+}
+
+fn names(support: &Path) -> Vec<String> {
+    load_shelf(support).into_iter().map(|p| p.name).collect()
+}
+
+#[test]
+fn a_list_left_half_taken_is_taken_up_first_and_never_written_over() {
+    let (support, shelf, legacy, staged) = later("left");
+    let (a, b) = (named("A"), named("B"));
+    std::fs::write(&legacy, serde_json::to_vec(&elements(&[&a])).unwrap()).unwrap();
+    std::fs::write(&shelf, b"a file where the folder goes").unwrap();
+    migrate(&legacy, &shelf);
+    // A second list comes while the first still waits, the shelf still refused: each is kept whole.
+    std::fs::write(&legacy, serde_json::to_vec(&elements(&[&b])).unwrap()).unwrap();
+    assert!(names(&support).is_empty());
+    assert_eq!(listed(&staged), elements(&[&a]));
+    assert_eq!(listed(&support.join("presets.json.taking-2")), elements(&[&b]));
+    // Twin: the shelf writable, the next pass brings both in with no list in its place, and none is left.
+    std::fs::remove_file(&shelf).unwrap();
+    assert!(!legacy.exists());
+    assert_eq!(names(&support), ["A", "B"]);
+    assert!(!staged.exists() && !support.join("presets.json.taking-2").exists());
+    let _ = std::fs::remove_dir_all(&support);
+}
+
+#[test]
+fn a_later_list_keeps_the_elements_no_preset_is_read_from() {
+    let (support, shelf, legacy, staged) = later("unknown");
+    let (a, b, unknown) = (named("A"), named("B"), serde_json::json!({"nothing": 1}));
+    let mut list = elements(&[&a]);
+    list.push(unknown.clone());
+    std::fs::write(&legacy, serde_json::to_vec(&list).unwrap()).unwrap();
+    assert_eq!(names(&support), ["A"]);
+    assert_eq!(listed(&staged), [unknown], "kept alone");
+    // Deleted, the preset taken stays so, and a list coming next is still taken.
+    delete(&a, &shelf, &mut |f| std::fs::remove_file(f));
+    std::fs::write(&legacy, serde_json::to_vec(&elements(&[&b])).unwrap()).unwrap();
+    assert_eq!(names(&support), ["B"]);
+    // Twin: a list whose every preset is read leaves nothing behind.
+    assert!(!legacy.exists() && !support.join("presets.json.taking-2").exists());
+    let _ = std::fs::remove_dir_all(&support);
+}
+
+#[test]
+fn a_later_list_that_does_not_parse_stays_and_holds_back_no_other() {
+    let (support, _, legacy, staged) = later("garbled");
+    std::fs::write(&legacy, b"[{").unwrap();
+    assert!(names(&support).is_empty());
+    std::fs::write(&legacy, serde_json::to_vec(&elements(&[&named("B")])).unwrap()).unwrap();
+    assert_eq!(names(&support), ["B"]);
+    assert_eq!(std::fs::read(&staged).unwrap(), b"[{");
+    // Twin: made whole, it comes in where it stands.
+    std::fs::write(&staged, serde_json::to_vec(&elements(&[&named("A")])).unwrap()).unwrap();
+    assert_eq!(names(&support), ["A", "B"]);
+    assert!(!staged.exists());
+    let _ = std::fs::remove_dir_all(&support);
+}

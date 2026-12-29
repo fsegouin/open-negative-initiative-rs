@@ -17,7 +17,7 @@ impl Engine {
         let key = image.key();
         let before = self.fitted.shown.iter().find(|(k, _)| *k == key).map(|(_, s)| s.clone());
         let source = match (before, region) {
-            (Some(before), Some(region)) => self.graph.materialise_over(&image, region, &before).map_err(|e| e.to_string())?,
+            (Some(before), Some(region)) => self.graph.materialise_over(&image, region, &before).map_err(undrawn)?,
             _ => self.one_texture(&image, region)?,
         };
         self.fitted.shown.retain(|(k, _)| *k != key);
@@ -65,7 +65,7 @@ impl Engine {
                     self.pipeline.image(&mut self.graph, &negative.preview, settings, &request, &inputs)
                 }
             };
-            let image = image.map_err(|e| e.to_string())?;
+            let image = image.map_err(undrawn)?;
             return Ok((self.proof.laid_shown(&mut self.graph, image, settings)?, None, None));
         };
         let ratio = negative.size().0 as f64 / negative.full_width;
@@ -111,7 +111,7 @@ impl Engine {
                 self.pipeline.image(&mut self.graph, &source, settings, &request, &inputs)
             }
         };
-        let image = image.map_err(|e| e.to_string())?;
+        let image = image.map_err(undrawn)?;
         let image = self.proof.laid_shown(&mut self.graph, image, settings)?;
         let extent = image.extent();
         let stretch = scale * full.0 / extent.w as f64;
@@ -144,7 +144,7 @@ impl Engine {
 
     pub(super) fn one_texture(&mut self, image: &Image, region: Option<Rect>) -> Result<Source, String> {
         let region = region.unwrap_or_else(|| image.extent());
-        let source = self.graph.materialise_cached(image, region, Some(&mut self.cache)).map_err(|e| e.to_string())?;
+        let source = self.graph.materialise_cached(image, region, Some(&mut self.cache)).map_err(undrawn)?;
         if source.view().is_none() {
             return Err(tr("the render is wider than one texture").into());
         }
@@ -171,7 +171,7 @@ impl Engine {
                 break;
             }
             if self.fitted.halves[at].1.len() == level {
-                let half = self.graph.materialise_half(&Image::new(&from).lanczos(0.5)).map_err(|e| e.to_string())?;
+                let half = self.graph.materialise_half(&Image::new(&from).lanczos(0.5)).map_err(undrawn)?;
                 self.fitted.halves[at].1.push(half);
             }
             from = self.fitted.halves[at].1[level].clone();
@@ -199,7 +199,7 @@ impl Engine {
                 self.pipeline.image(&mut self.graph, &negative.preview, settings, &request, &inputs)
             }
         };
-        let image = image.map_err(|e| e.to_string())?;
+        let image = image.map_err(undrawn)?;
         let image = self.proof.laid_shown(&mut self.graph, image, settings)?;
         let key = image.key();
         if let Some((k, source)) = &self.fitted.counted
@@ -207,7 +207,7 @@ impl Engine {
         {
             return Ok(source.clone());
         }
-        let source = self.graph.materialise(&image).map_err(|e| e.to_string())?;
+        let source = self.graph.materialise(&image).map_err(undrawn)?;
         self.fitted.counted = Some((key, source.clone()));
         Ok(source)
     }
@@ -220,7 +220,7 @@ impl Engine {
         {
             return Ok(source.clone());
         }
-        let source = self.graph.materialise(&Image::new(level).lanczos(reduce)).map_err(|e| e.to_string())?;
+        let source = self.graph.materialise(&Image::new(level).lanczos(reduce)).map_err(undrawn)?;
         self.fitted.kept = Some((key, source.clone()));
         Ok(source)
     }

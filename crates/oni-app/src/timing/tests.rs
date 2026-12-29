@@ -103,6 +103,20 @@ fn the_child() {
     open_file(Path::new(&log)).unwrap();
     match how.to_str() {
         Some("hooked") => keep_panics(),
+        Some("hooked private") => {
+            keep_panics();
+            panic!("{PRIVATE}");
+        }
+        Some("quoted") => {
+            keep_panics();
+            "Julie wedding".parse::<u32>().map_err(|_| "Julie wedding").unwrap();
+        }
+        Some("bare private") => panic!("{PRIVATE}"),
+        Some("log's own") => {
+            keep_panics();
+            let _ = std::thread::Builder::new().name("log".into()).spawn(|| panic!("{PRIVATE}")).unwrap().join();
+            std::process::exit(0);
+        }
         Some("fatal") => {
             fatal("no adapter answered");
             std::process::exit(1);
@@ -133,6 +147,29 @@ fn a_panic_is_written_to_the_log_and_still_said_on_stderr() {
     let (out, log) = child("bare", &dir.join("bare.log"));
     assert!(!out.status.success());
     assert!(!log.contains("the child's own panic"), "{log}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_panic_names_no_file_in_the_log_nor_on_stderr() {
+    let dir = std::env::temp_dir().join(format!("oni-timing-panic-private-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let masked = "cannot read <path>: denied (os 13)";
+    for (how, thread) in [("hooked private", "timing::tests::the_child"), ("log's own", "log")] {
+        let (out, log) = child(how, &dir.join("private.log"));
+        let said = format!("{}{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+        for leak in ["Archive", "Mariage", "Julie", "été"] {
+            assert!(!said.contains(leak) && !log.contains(leak), "{how}: {leak} leaked: {said}\n{log}");
+        }
+        assert!(said.contains(&format!("panic on thread {thread}")) && said.contains(masked), "{how}: {said}");
+        // The log's thread gone, no line of its reaches the file.
+        assert_eq!(log.contains(masked), thread != "log", "{how}: {log}");
+    }
+    let (out, log) = child("quoted", &dir.join("quoted.log"));
+    assert!(log.contains("on an `Err` value: <name>") && log.contains("tests.rs:") && !log.contains("Julie") && !String::from_utf8_lossy(&out.stderr).contains("Julie"), "{log}");
+    // Twin: the same panic with the default hook alone names the file.
+    let (out, _) = child("bare private", &dir.join("bare.log"));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("Julie"));
     let _ = std::fs::remove_dir_all(&dir);
 }
 

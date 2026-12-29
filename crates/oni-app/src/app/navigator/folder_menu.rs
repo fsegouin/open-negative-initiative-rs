@@ -206,8 +206,8 @@ impl Ctl {
             return self.publish_navigator();
         }
         let unsaved = self.state.borrow_mut().store.flush();
-        if let Some(e) = unsaved {
-            self.told(tr("Rename"), &tr!("The folder was not renamed, as the open photo's settings could not be saved: {error}", error = e));
+        if let Some(why) = unsaved {
+            self.told(tr("Rename"), &tr!("The folder was not renamed, as the open photo's settings must be saved first. {error}", error = why));
             return self.publish_navigator();
         }
         let target = paths::join(&paths::parent(path), trimmed);
@@ -229,7 +229,9 @@ impl Ctl {
         };
         let old = path.to_owned();
         self.moves_on_disk(tr("Rename"), vec![path.to_owned()], run, move |c, renamed: std::io::Result<()>| match renamed {
-            Ok(()) => c.follow_folder(&old, &target, &[]),
+            Ok(()) => {
+                c.follow_folder(&old, &target, &[]);
+            }
             Err(e) => {
                 c.told(tr("Rename"), &renamed_refused(&e, Platform::THIS));
                 c.publish_navigator();

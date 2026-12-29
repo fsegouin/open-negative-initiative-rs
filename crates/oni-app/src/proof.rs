@@ -74,7 +74,7 @@ impl Proofing {
                 _ => {
                     let n = cube.side as u32;
                     let nodes: Vec<[f32; 4]> = cube.data.chunks_exact(4).map(|p| [p[0], p[1], p[2], 1.0]).collect();
-                    let source = graph.upload(n * n, n, &nodes).map_err(|e| e.to_string())?;
+                    let source = graph.upload(n * n, n, &nodes).map_err(crate::render::undrawn)?;
                     self.cube = Some((key, source.clone()));
                     source
                 }

@@ -38,13 +38,19 @@ impl Copied {
     }
 }
 
+/// A copy the codec refuses, its own words in the log.
+fn uncopied(error: &dyn std::fmt::Display) -> String {
+    refusal::logged(error);
+    tr("The settings cannot be copied.").into()
+}
+
 /// The codec's text, naming the rows it carries when they are fewer than the look's.
 fn board_text(settings: &PipelineSettings, carries: &BTreeSet<String>) -> Result<String, String> {
-    let text = document::encode_settings(settings).map_err(|e| e.to_string())?;
+    let text = document::encode_settings(settings).map_err(|e| uncopied(&e))?;
     if *carries == preset_parameters::pasted_rows() {
         return Ok(text);
     }
-    let mut document: serde_json::Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    let mut document: serde_json::Value = serde_json::from_str(&text).map_err(|e| uncopied(&e))?;
     document[CARRIES] = carries.iter().cloned().collect::<Vec<String>>().into();
     Ok(document.to_string())
 }
@@ -57,7 +63,7 @@ impl EditorStore {
             None => Ok(self.settings.clone()),
             Some(path) => {
                 let original = Path::new(path);
-                sidecar::original_present(original).and_then(|()| sidecar::read(original, self.mosaic(path))).map(|l| l.settings).map_err(|e| refusal::said(&e))
+                sidecar::original_present(original).and_then(|()| sidecar::read(original, self.mosaic(path))).map(|l| l.settings).map_err(|e| refusal::said_unread(&e))
             }
         };
         match read.and_then(|settings| board_text(&settings, carries)) {

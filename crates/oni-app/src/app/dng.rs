@@ -124,7 +124,7 @@ impl Ctl {
         if JOB.with(|j| j.borrow().is_some()) {
             return;
         }
-        std::thread::spawn(move || {
+        oni_settings::threads::run("converter offer", move || {
             let raws = adobe_dng::convertible(&listed);
             with_shell(move |c| c.dng_proposed(origin, raws, clicked));
         });
@@ -213,8 +213,8 @@ impl Ctl {
         }
         let installer = match fetched {
             Ok(installer) => installer,
-            Err(e) if e.is_empty() => return,
-            Err(e) => return self.dng_failed(&tr!("Adobe DNG Converter could not be downloaded: {error}", error = e)),
+            Err(why) if why.is_empty() => return,
+            Err(why) => return self.dng_failed(&tr!("Adobe DNG Converter could not be downloaded: {error}", error = why)),
         };
         self.dng_sheet(
             DngStage::Installing,
@@ -233,7 +233,7 @@ impl Ctl {
                 }
                 match (adobe_dng::installed(), ran) {
                     (Some(program), _) => c.dng_convert(program),
-                    (None, Err(e)) => c.dng_failed(&tr!("Adobe DNG Converter could not be installed: {error}", error = e)),
+                    (None, Err(why)) => c.dng_failed(&tr!("Adobe DNG Converter could not be installed: {error}", error = why)),
                     (None, Ok(())) => c.dng_failed(tr("Adobe DNG Converter is not installed: its installer closed before the end.")),
                 }
             });

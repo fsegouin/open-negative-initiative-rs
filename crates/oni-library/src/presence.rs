@@ -56,13 +56,13 @@ pub fn of(path: &str, computer: &Computer) -> Presence {
     looked(path);
     match std::fs::metadata(path) {
         Ok(_) => Presence::Present,
-        Err(e) => Presence::from(&absence::refusal(computer, path, &e)),
+        Err(e) => refused(path, &e, computer),
     }
 }
 
 /// `of`'s answer from a refusal the disk already gave, as a survey meets one. Reads the volume's root.
 pub fn refused(path: &str, refused: &std::io::Error, computer: &Computer) -> Presence {
-    Presence::from(&absence::refusal(computer, path, refused))
+    absence::known(computer, path, refused).map_or(Presence::Offline(Away::Disconnected), |a| Presence::from(&a))
 }
 
 impl From<&Absence> for Presence {

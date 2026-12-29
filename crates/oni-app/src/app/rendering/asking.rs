@@ -243,7 +243,7 @@ impl Ctl {
         std::thread::spawn(move || {
             let reading = converted.clone();
             oni_decode::watched_by(Some(abandon.clone()));
-            let built = crate::decode_gate::FULL.run(ticket, || {
+            let build = || crate::decode_gate::FULL.run(ticket, || {
                 let started = Instant::now();
                 let decoded = render::decode_full(Path::new(&path), converted)?;
                 // A frame left while LibRaw finished lays nothing on the GPU.
@@ -260,6 +260,7 @@ impl Ctl {
                 ));
                 full
             });
+            let built = oni_settings::threads::caught(build).unwrap_or_else(|| Some(Err("its decode panicked".into())));
             with_shell(move |c| {
                 // Back in the gallery the editor's memory was let go: a build landing there is dropped.
                 let editing = c.window().is_none_or(|w| !w.global::<App>().get_gallery());

@@ -213,9 +213,9 @@ impl Ctl {
                     s.thumbs.insert(fingerprint.clone(), image(&rgba, w, h));
                     None
                 }
-                Err(e) => {
+                Err(why) => {
                     s.failed.insert(fingerprint.clone());
-                    (!e.is_empty()).then(|| format!("{}: {e}", oni_i18n::named(&name)))
+                    (!why.is_empty()).then(|| tr!("{name}: {why}", name = oni_i18n::named(&name), why = why))
                 }
             }
         };

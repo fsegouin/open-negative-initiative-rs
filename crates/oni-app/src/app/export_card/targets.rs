@@ -1,6 +1,7 @@
 //! Reading the targets: each photo's line, its EXIF and its preview.
 
 use super::*;
+use oni_settings::threads;
 
 impl Ctl {
     /// Each line, its sidecar's fields over the scan's head, and each frame decoded once for its size and
@@ -34,31 +35,28 @@ impl Ctl {
     fn read_rows(self: &Rc<Self>) {
         let (targets, rolls, (artist, copyright), defaults) = self.row_sources();
         let asked = self.export.borrow().reading.next();
-        std::thread::Builder::new()
-            .name("export rows".into())
-            .spawn(move || {
-                let mut low = 0;
-                for (i, (target, roll)) in targets.iter().zip(&rolls).enumerate() {
+        threads::run("export rows", move || {
+            let mut low = 0;
+            for (i, (target, roll)) in targets.iter().zip(&rolls).enumerate() {
+                if !asked.current() {
+                    return;
+                }
+                let row = export::opening_line(&target.path, roll.as_ref(), &artist, &copyright, &defaults);
+                low += usize::from(oni_decode::is_low_precision(&target.path));
+                let asked = asked.clone();
+                with_shell(move |c| c.row_landed(asked, i, row));
+            }
+            with_shell(move |c| {
+                {
+                    let mut card = c.export.borrow_mut();
                     if !asked.current() {
                         return;
                     }
-                    let row = export::opening_line(&target.path, roll.as_ref(), &artist, &copyright, &defaults);
-                    low += usize::from(oni_decode::is_low_precision(&target.path));
-                    let asked = asked.clone();
-                    with_shell(move |c| c.row_landed(asked, i, row));
+                    card.low_precision = low;
                 }
-                with_shell(move |c| {
-                    {
-                        let mut card = c.export.borrow_mut();
-                        if !asked.current() {
-                            return;
-                        }
-                        card.low_precision = low;
-                    }
-                    c.publish_export();
-                });
-            })
-            .expect("export rows thread");
+                c.publish_export();
+            });
+        });
     }
 
     /// A line typed in before it lands keeps the typing.
@@ -117,7 +115,7 @@ impl Ctl {
                         let known = open.as_ref().filter(|(p, _)| *p == path).map(|(_, n)| n.clone()).or_else(|| previews.lock().ok()?.get(&path, &reading));
                         let negative = match known {
                             Some(n) => Ok(n),
-                            None => prepared(&engine, &path, reading),
+                            None => threads::caught(|| prepared(&engine, &path, reading)).unwrap_or_else(|| Err("the decode panicked".into())),
                         };
                         let full = negative.as_ref().ok().map(|n| n.full());
                         let size = full.map(|f| export::cropped_size(f, &target.settings));
@@ -130,11 +128,12 @@ impl Ctl {
                         }
                         let side = full.zip(size).zip(room.lock().ok().and_then(|r| *r)).map_or(PREVIEW_SIDE as usize, |((f, s), r)| preview_side(s, f.0.max(f.1), r));
                         // One exact render per photo in the export space, as the canvas shows it: proofed.
-                        let picture = negative.and_then(|n| {
+                        let draw = || negative.and_then(|n| {
                             let linear = engine.lock()?.render(&n, &target.settings, Some(side))?;
                             let k = Params::new(screen, linear.width as u32, linear.height as u32, i as u32);
                             Ok((crate::render::encoded(&linear, &k, 1), linear.width, linear.height))
                         });
+                        let picture = threads::caught(draw).unwrap_or_else(|| Err("the render panicked".into()));
                         let asked = asked.clone();
                         with_shell(move |c| {
                             if !asked.current() {

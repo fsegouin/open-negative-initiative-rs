@@ -40,7 +40,15 @@ fn more_descriptors() {
 fn main() {
     if let Err(e) = run() {
         timing::fatal(&e.to_string());
-        oni_app::instance::could_not_start(&oni_app::system::support(), &e.to_string());
+        // The log keeps the error's own words, the window says the reader's.
+        let cause = if let Some(e) = e.downcast_ref::<oni_graph::Error>() {
+            oni_app::render::undrawn::said(e).to_owned()
+        } else if e.is::<slint::PlatformError>() {
+            oni_i18n::tr("ONI's window could not be opened.").to_owned()
+        } else {
+            e.to_string()
+        };
+        oni_app::instance::could_not_start(&oni_app::system::support(), &cause);
         std::process::exit(1);
     }
 }
@@ -75,6 +83,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         Err(e) => timing::line(&format!("no log file ({e}); stderr only")),
     }
     timing::keep_panics();
+    oni_library::refusal::log_to(|words| timing::line(&oni_app::anonymity::unnamed(words)));
     // Before anything reads a support file: those whose shape changed are brought up to date once.
     let brought = oni_app::migration::support(&support);
     // Slint's MCP server and a bench, an evaluation's drivers, send keys no hand holds: the system cannot confirm them.
@@ -82,6 +91,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         oni_app::system::verify_held_keys();
     }
     timing::line(&format!("system: {}, ONI {}", oni_app::system::described(), env!("CARGO_PKG_VERSION")));
+    // Before the first step that can fail: its refusal is said in the person's language.
+    oni_i18n::set(oni_app::language::resolved(oni_app::language::chosen(&oni_app::preferences::Preferences::load(&support))));
     // One device for the pipeline, the display kernel and the window, so the canvas texture is shared.
     let gpu = Device::open()?;
     let graphics = began.elapsed();

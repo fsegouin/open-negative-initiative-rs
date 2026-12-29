@@ -39,7 +39,7 @@ impl Ctl {
             Err(why) => return self.told(tr("New Roll"), &why),
         };
         let earliest = earliest.unwrap_or_else(oni_settings::Date::now);
-        let _ = std::thread::Builder::new().name("planning a roll".into()).spawn(move || {
+        oni_settings::threads::run("planning a roll", move || {
             let plan = match named {
                 Some((name, stock)) => {
                     let mut plan = roll_folder::plan_named(&ordered, &name, &parent);
@@ -104,7 +104,7 @@ impl Ctl {
     fn new_roll_landed(self: &Rc<Self>, parent: &str, made: Result<roll_folder::Made, String>, named: bool) {
         let made = match made {
             Ok(made) => made,
-            Err(e) => return self.told(tr("New Roll"), &tr!("The roll's folder could not be made: {e}", e = e)),
+            Err(why) => return self.told(tr("New Roll"), &tr!("The roll's folder could not be made: {e}", e = why)),
         };
         if let Some(said) = roll_folder::said(&made.carried) {
             self.told_with(tr("New Roll"), &said, Some(parent.to_owned()));
@@ -142,20 +142,21 @@ impl Ctl {
             self.told(title, &error);
             return false;
         }
-        self.told(title, &tr!("Nothing was moved, as the open photo's settings could not be saved: {error}", error = error));
+        self.told(title, &tr!("Nothing was moved, as the open photo's settings must be saved first. {error}", error = error));
         true
     }
 
     /// `followed`, for a move no gallery step made, a folder renamed or found elsewhere: the steps
-    /// follow it too, so an undo reaches the files under their new names.
-    pub(in crate::app) fn followed_outside(self: &Rc<Self>, moves: &[Move]) {
+    /// follow it too, so an undo reaches the files under their new names. Whether the projects are kept.
+    pub(in crate::app) fn followed_outside(self: &Rc<Self>, moves: &[Move]) -> bool {
         self.state.borrow_mut().store.follow_history(moves);
-        self.followed(moves);
+        self.followed(moves)
     }
 
     /// `followed(_:)`: the index, the rows held, the picks, the rings, the folds, the projects'
     /// recorded paths and the open frame go where the disk moved them; the folder is read again.
-    pub(in crate::app) fn followed(self: &Rc<Self>, moves: &[Move]) {
+    /// Whether the projects are kept.
+    pub(in crate::app) fn followed(self: &Rc<Self>, moves: &[Move]) -> bool {
         let moved = |path: &str| {
             moves.iter().find(|m| oni_library::paths::holds(&m.from, path)).map(|m| oni_library::paths::moved(path, &m.from, &m.to))
         };
@@ -210,9 +211,7 @@ impl Ctl {
             // A photo that stays where it was is not opened again.
             (s.open_path().and_then(|p| moved(p).filter(|to| to != p)), folded, recorded)
         };
-        if recorded {
-            self.save_projects();
-        }
+        let kept = !recorded || self.save_projects();
         self.lay_archive();
         if !folded.is_empty() {
             if let Some(archive) = self.state.borrow_mut().archive.as_mut() {
@@ -225,6 +224,7 @@ impl Ctl {
             self.open_photo(&to);
         }
         self.read_again();
+        kept
     }
 }
 

@@ -339,3 +339,16 @@ fn a_preset_of_the_other_build_is_neither_read_nor_rewritten_and_this_build_s_ow
     assert_eq!(decode(&own), Some(preset));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn a_preset_file_the_disk_will_not_read_is_told() {
+    let dir = folder("unread");
+    // A folder in a preset's place refuses the read as a disk does.
+    let (shelf, unread, other) = (dir.join("Presets"), dir.join("folder.json"), dir.join("other.json"));
+    std::fs::create_dir_all(&unread).unwrap();
+    std::fs::write(&other, b"not a preset").unwrap();
+    assert_eq!(importing(&[unread], &shelf).refused.len(), 1);
+    // Twin: a file that reads and holds no preset is no refusal.
+    assert!(importing(&[other], &shelf).refused.is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}

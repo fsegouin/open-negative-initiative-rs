@@ -1,6 +1,7 @@
 //! Every motion as the real window draws it: its first frame comes once the event loop has run its timers, 20 to 60 ms
 //! after the gesture, and must still show the motion on its way: the photo's flight and a pane.
 
+use i_slint_backend_testing::ElementHandle;
 use oni_app::{Library, PanelState, PanelTab};
 use slint::ComponentHandle;
 use slint::platform::software_renderer::Rgb565Pixel;
@@ -93,4 +94,32 @@ pub(crate) fn the_flight_and_the_panes_are_drawn_on_their_way_after_the_timers_r
     });
     // The right column under its tab bar, where the pane slides in.
     moving_at_first("the pane", &panes, (1100, 200, 1390, 850), 76, 0.1);
+}
+
+/// The panel's first change of tab slides in from the side the tabs are crossed, as every later one does.
+pub(crate) fn the_first_pane_picked_comes_in_from_the_side_the_tabs_are_crossed() {
+    let Some(app) = crate::panel_bindings::opened("motion-first-pane") else { return };
+    let (rig, w) = (&app.rig, &app.shell.window);
+    let panel = w.global::<PanelState>();
+    assert!(panel.get_tab() == PanelTab::Color, "the panel opens on Colour");
+    // Where the pane stands 40 ms after its tab is picked, from its place at rest.
+    let from_rest = |tab: PanelTab, pane: &str| {
+        let x = || ElementHandle::find_by_element_type_name(w, pane).next().unwrap_or_else(|| panic!("{pane} shown")).absolute_position().x;
+        rig.freeze();
+        panel.set_tab(tab);
+        panel.invoke_tab_picked(tab);
+        rig.advance(Duration::ZERO);
+        rig.drawn();
+        rig.advance(Duration::from_millis(40));
+        let early = x();
+        rig.advance(Duration::from_millis(1500));
+        rig.drawn();
+        let rest = x();
+        rig.thaw();
+        early - rest
+    };
+    let (first, back) = (from_rest(PanelTab::Details, "DetailsPane"), from_rest(PanelTab::Color, "ColorPane"));
+    println!("from their rest at 40 ms: the first pane {first:.0}, the one back {back:.0}");
+    assert!(first > 1.0, "Details, right of Colour, comes in from the right: {first:.0}");
+    assert!(back < -1.0, "twin: Colour, left of Details, from the left: {back:.0}");
 }

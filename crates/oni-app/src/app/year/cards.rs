@@ -28,7 +28,7 @@ impl Ctl {
                         let cards = trn("{n} card saved", "{n} cards saved", saved.len() as u64);
                         tr!("{cards} in Downloads, in {folder}", cards = cards, folder = oni_i18n::named(&share::folder_name(year)))
                     }
-                    Err(e) => tr!("The cards cannot be saved: {e}", e = e),
+                    Err(why) => tr!("The cards cannot be saved: {e}", e = why),
                 };
                 c.wrapped_notice(&notice);
             });
@@ -63,7 +63,10 @@ impl Ctl {
         let taken = tiles.iter().try_for_each(|(x, y)| {
             g.set_still_x(-(*x as f32) / scale);
             g.set_still_y(-(*y as f32) / scale);
-            let shot = w.window().take_snapshot().map_err(|e| e.to_string())?;
+            let shot = w.window().take_snapshot().map_err(|e| {
+                oni_library::refusal::logged(&e);
+                tr("the card cannot be drawn").to_string()
+            })?;
             share::lay(&mut card, share::CARD, (*x, *y), shot.as_bytes(), shot.width() as usize, view);
             Ok(())
         });
@@ -81,7 +84,7 @@ impl Ctl {
         let (folder, screen) = (folder.to_path_buf(), self.state.borrow().screen);
         let (cards, taken) = std::sync::mpsc::channel::<Result<(usize, Vec<u8>), String>>();
         std::thread::spawn(move || {
-            let made = std::fs::create_dir_all(&folder).map_err(|e| e.to_string());
+            let made = std::fs::create_dir_all(&folder).map_err(|e| oni_library::refusal::cause(&e));
             done(made.and_then(|()| taken.iter().map(|card| card.and_then(|(scene, card)| card_written(card, &folder, year, scene, screen))).collect()))
         });
         let timer = Rc::new(slint::Timer::default());
@@ -114,13 +117,13 @@ impl Ctl {
         let screen = self.state.borrow().screen;
         match self.card_picture(scene) {
             Ok(card) => {
-                std::thread::spawn(move || {
+                oni_settings::threads::run("card copied", move || {
                     let card = crate::thumbnails::from_screen(card, screen);
                     let forms = share::tiff(&card, share::CARD.0, share::CARD.1).zip(share::dib(&card, share::CARD.0, share::CARD.1));
                     with_shell(move |c| c.card_copied(forms));
                 });
             }
-            Err(e) => self.wrapped_notice(&tr!("The card cannot be copied: {e}", e = e)),
+            Err(why) => self.wrapped_notice(&tr!("The card cannot be copied: {e}", e = why)),
         }
     }
 
@@ -145,6 +148,6 @@ fn card_written(card: Vec<u8>, folder: &Path, year: i32, scene: usize, screen: c
     let card = crate::thumbnails::from_screen(card, screen);
     let data = share::jpeg(&card, share::CARD.0, share::CARD.1).ok_or_else(|| tr("the card cannot be encoded").to_string())?;
     let path = folder.join(share::file_name(year, scene));
-    oni_settings::atomic::write_atomically(&path, &data).map_err(|e| e.to_string())?;
+    oni_settings::atomic::write_atomically(&path, &data).map_err(|e| oni_library::refusal::cause(&e))?;
     Ok(path)
 }

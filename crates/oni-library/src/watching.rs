@@ -5,6 +5,7 @@ use crate::navigator::Computer;
 use crate::paths::{self, holds};
 use notify::event::{EventKind, ModifyKind};
 use notify::{RecursiveMode, Watcher};
+use oni_settings::threads::Serving;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
@@ -54,6 +55,7 @@ const POLL: Duration = Duration::from_secs(2);
 /// The watching thread's handle; dropping it ends the thread and every watch.
 pub struct Watch {
     orders: Sender<Order>,
+    serving: Serving,
 }
 
 impl Watch {
@@ -61,7 +63,7 @@ impl Watch {
     pub fn start(computer: Computer, pace: Pace, told: impl Fn(Touched) + Send + 'static) -> Watch {
         let (orders, inbox) = mpsc::channel::<Order>();
         let events = orders.clone();
-        let _ = std::thread::Builder::new().name("watching".into()).spawn(move || {
+        let serving = Serving::new("watching", move || {
             let mut watcher = Backend::new(
                 move |e| {
                     let _ = events.send(Order::Event(e));
@@ -90,11 +92,14 @@ impl Watch {
                 }
             }
         });
-        Watch { orders }
+        serving.begun();
+        Watch { orders, serving }
     }
 
-    /// What is watched from now on, in place of what was; a folder the rules refuse is left out.
+    /// What is watched from now on, in place of what was; a folder the rules refuse is left out. A thread
+    /// the system refused is asked for again, and finds every order waiting.
     pub fn set(&self, deep: Vec<String>, flat: Vec<String>) {
+        self.serving.begun();
         let _ = self.orders.send(Order::Set { deep, flat });
     }
 }

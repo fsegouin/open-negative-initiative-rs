@@ -70,15 +70,17 @@ impl Ctl {
         let engine = self.engine.clone();
         std::thread::spawn(move || {
             let strokes: Vec<(Vec<(f64, f64)>, f64)> = lacking.iter().map(|(_, s, r)| (s.clone(), *r)).collect();
-            let rendered = engine.lock().and_then(|mut e| e.originals(&negative, &settings, &strokes));
+            let draw = || engine.lock().and_then(|mut e| e.originals(&negative, &settings, &strokes));
+            let rendered = oni_settings::threads::caught(draw).unwrap_or_else(|| Err("the render panicked".into()));
             let encoded: Vec<(Id, Vec<u8>, usize, usize)> = match rendered {
                 Ok(list) => lacking
                     .iter()
                     .zip(list)
                     .map(|((id, _, _), l)| (*id, render::encoded(&l, &Params::new(screen, l.width as u32, l.height as u32, 0), 1), l.width, l.height))
                     .collect(),
-                Err(e) => {
-                    timing::line(&format!("dust reminders not drawn: {e}"));
+                // Its cause is in the log already, where it was met.
+                Err(_) => {
+                    timing::line("dust reminders not drawn");
                     Vec::new()
                 }
             };

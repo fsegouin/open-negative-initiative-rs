@@ -2,6 +2,7 @@
 //! installer puts it, its pinned installer fetched from Adobe and opened, a folder's frames converted.
 
 use oni_i18n::tr;
+use oni_library::refusal;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -114,9 +115,8 @@ pub fn convert(converter: &Path, raws: &[PathBuf], going: &dyn Fn(usize) -> bool
         if let Some(folder) = fresh.first().and_then(|r| r.parent()) {
             let mut run = Command::new(converter);
             run.args(["-c", "-dng1.4", "-p1", "-d"]).arg(folder).args(&fresh);
-            quiet(&mut run);
-            if let Err(e) = run.output() {
-                said = Some(e.to_string());
+            if let Err(e) = quiet(&mut run).output() {
+                said = Some(refusal::cause(&e));
             }
         }
         converted.extend(fresh.into_iter().filter(|r| written(r)).cloned());
@@ -125,21 +125,20 @@ pub fn convert(converter: &Path, raws: &[PathBuf], going: &dyn Fn(usize) -> bool
         }
     }
     match said {
-        Some(e) if converted.is_empty() => Err(tr!("Adobe DNG Converter could not run: {error}", error = e)),
+        Some(why) if converted.is_empty() => Err(tr!("Adobe DNG Converter could not run: {error}", error = why)),
         _ if converted.is_empty() && !raws.is_empty() => Err(tr("Adobe DNG Converter wrote no DNG.").into()),
         _ => Ok(converted),
     }
 }
 
-/// A console program run from a window opens no console of its own on Windows.
-fn quiet(command: &mut Command) {
+/// A console program run from a window writes nothing on the app's output, and opens no console of its own on Windows.
+fn quiet(command: &mut Command) -> &mut Command {
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
         command.creation_flags(0x0800_0000);
     }
-    #[cfg(not(target_os = "windows"))]
-    let _ = command;
+    crate::system::silenced(command)
 }
 
 /// The pinned installer downloaded into `folder`, `going` told its bytes and stopping it on false;
@@ -157,26 +156,26 @@ pub fn fetch(folder: &Path, going: &dyn Fn(u64, Option<u64>) -> bool) -> Result<
 #[cfg(target_os = "macos")]
 pub fn run_installer(dmg: &Path) -> Result<(), String> {
     let mount = dmg.with_extension("mounted");
-    std::fs::create_dir_all(&mount).map_err(|e| e.to_string())?;
-    let attached = Command::new("/usr/bin/hdiutil").args(["attach", "-nobrowse", "-readonly", "-mountpoint"]).arg(&mount).arg(dmg).status();
+    std::fs::create_dir_all(&mount).map_err(|e| refusal::cause(&e))?;
+    let attached = quiet(Command::new("/usr/bin/hdiutil").args(["attach", "-nobrowse", "-readonly", "-mountpoint"]).arg(&mount).arg(dmg)).status();
     if !attached.is_ok_and(|s| s.success()) {
         return Err(tr("the installer's disk image cannot be opened").into());
     }
     let opened = (|| {
         let pkg = std::fs::read_dir(&mount)
-            .map_err(|e| e.to_string())?
+            .map_err(|e| refusal::unread(&e))?
             .flatten()
             .map(|e| e.path())
             .find(|p| p.extension().is_some_and(|e| e == "pkg"))
             .ok_or(tr("the disk image holds no installer"))?;
-        let checked = Command::new("/usr/sbin/pkgutil").arg("--check-signature").arg(&pkg).output().map_err(|e| e.to_string())?;
+        let checked = Command::new("/usr/sbin/pkgutil").arg("--check-signature").arg(&pkg).output().map_err(|e| refusal::cause(&e))?;
         if !(checked.status.success() && adobe_signed(&String::from_utf8_lossy(&checked.stdout))) {
             return Err(tr("the installer is not signed by Adobe").into());
         }
-        let shown = Command::new("/usr/bin/open").args(["-W", "-a", "Installer"]).arg(&pkg).status().map_err(|e| e.to_string())?;
+        let shown = quiet(Command::new("/usr/bin/open").args(["-W", "-a", "Installer"]).arg(&pkg)).status().map_err(|e| refusal::cause(&e))?;
         if shown.success() { Ok(()) } else { Err(tr("the installer cannot be opened").into()) }
     })();
-    let _ = Command::new("/usr/bin/hdiutil").args(["detach", "-quiet"]).arg(&mount).status();
+    let _ = quiet(Command::new("/usr/bin/hdiutil").args(["detach", "-quiet"]).arg(&mount)).status();
     let _ = std::fs::remove_dir(&mount);
     opened
 }
@@ -196,14 +195,12 @@ pub fn run_installer(exe: &Path) -> Result<(), String> {
     let check = format!("$s = Get-AuthenticodeSignature -LiteralPath '{quoted}'; if ($s.Status -eq 'Valid' -and $s.SignerCertificate.Subject -match 'O=Adobe Inc\\.') {{ exit 0 }} else {{ exit 1 }}");
     let mut checking = Command::new("powershell");
     checking.args(["-NoProfile", "-NonInteractive", "-Command", &check]);
-    quiet(&mut checking);
-    if !checking.status().is_ok_and(|s| s.success()) {
+    if !quiet(&mut checking).status().is_ok_and(|s| s.success()) {
         return Err(tr("the installer is not signed by Adobe").into());
     }
     let mut running = Command::new("powershell");
     running.args(["-NoProfile", "-NonInteractive", "-Command", &format!("Start-Process -FilePath '{quoted}' -Wait")]);
-    quiet(&mut running);
-    if running.status().is_ok_and(|s| s.success()) { Ok(()) } else { Err(tr("the installer was not run").into()) }
+    if quiet(&mut running).status().is_ok_and(|s| s.success()) { Ok(()) } else { Err(tr("the installer was not run").into()) }
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]

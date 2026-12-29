@@ -70,7 +70,7 @@ impl Worker {
             let vault = self.vault.clone();
             std::thread::Builder::new()
                 .name("oni-vault".into())
-                .spawn(move || receive.into_iter().for_each(|job| job(&*vault)))
+                .spawn(move || oni_settings::threads::serve(receive, |job: Job| job(&*vault)))
                 .expect("a thread for the vault");
             send
         });
@@ -154,4 +154,21 @@ mod system {
     }
 
     pub fn erase() {}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_call_that_panics_leaves_the_next_ones_made() {
+        let worker = Worker::new(Arc::new(Folder(PathBuf::new())));
+        let (done, at) = channel();
+        worker.run(|_| panic!("the keychain fails"));
+        worker.run(move |_| done.send(()).unwrap());
+        assert!(at.recv_timeout(std::time::Duration::from_secs(10)).is_ok());
+        // Twin: a thread making them bare ends on the first.
+        let bare: [fn(); 1] = [|| panic!("the keychain fails")];
+        assert!(std::thread::spawn(move || bare.into_iter().for_each(|call| call())).join().is_err());
+    }
 }

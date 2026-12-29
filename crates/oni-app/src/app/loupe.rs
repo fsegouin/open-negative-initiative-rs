@@ -4,12 +4,14 @@
 
 use super::{Ctl, canvas_ground, with_shell};
 use crate::display::{Params, Screen};
-use crate::latest::{Latest, Taken};
+use crate::latest::Latest;
 use crate::viewport::Viewport;
 use crate::{App, DetailLoupe, PanelState, loupe};
 use oni_settings::PipelineSettings;
+use oni_settings::threads::Serving;
 use slint::{ComponentHandle, Image};
 use std::rc::Rc;
+use std::sync::OnceLock;
 
 /// What a loupe render shows: the settings, the view, the band, the ratio, the frame and the screen.
 type Key = (PipelineSettings, Viewport, (f64, f64), f64, u64, Screen);
@@ -42,11 +44,11 @@ struct Ask {
 
 /// The latest render asked, which the loupe's thread takes; a newer one replaces it unseen.
 static SLOT: Latest<Ask> = Latest::new();
-static RENDERING: std::sync::Once = std::sync::Once::new();
+static RENDERING: OnceLock<Serving> = OnceLock::new();
 
 /// The loupe's thread: the latest region asked, rendered, then shown if its frame is still open.
 fn render_loupes(engine: crate::render::Shared) {
-    while let Taken::Value(Ask { full, settings, key, path }) = SLOT.take(None) {
+    SLOT.serve(|Ask { full, settings, key, path }| {
         let (_, viewport, drawable, m, _, _) = key;
         let made = engine.lock().and_then(|mut e| e.loupe((&full.0, full.1), &settings, &viewport, drawable, m)).map(|laid| laid.map(|(source, _)| source));
         with_shell(move |c| {
@@ -59,7 +61,7 @@ fn render_loupes(engine: crate::render::Shared) {
         });
         // The canvas's renders share the GPU's one queue: a loupe asked sooner would queue ahead of them.
         engine.ran();
-    }
+    });
 }
 
 impl Ctl {
@@ -116,10 +118,11 @@ impl Ctl {
             Ask { full: (full, seed), settings, key, path }
         };
         let engine = self.engine.clone();
-        RENDERING.call_once(move || {
-            std::thread::Builder::new().name("loupe".into()).spawn(move || render_loupes(engine)).expect("loupe thread");
-        });
         SLOT.put(ask);
+        if !RENDERING.get_or_init(|| Serving::new("loupe", move || render_loupes(engine))).begun() {
+            // Refused its thread, the loupe is asked again with the next render.
+            self.state.borrow_mut().loupe.asked = None;
+        }
     }
 
     /// The region encoded into a texture of its own, which the band shows.

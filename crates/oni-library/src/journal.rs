@@ -107,7 +107,7 @@ impl Journal {
                     }
                     Job::Read(reply) => {
                         let records = decode(&std::fs::read(writer.events()).unwrap_or_default());
-                        let _ = reply.send((records, writer.lines()));
+                        let _ = reply.send((records, writer.lines().unwrap_or_default()));
                     }
                 }
             }
@@ -151,13 +151,14 @@ impl Writer {
     }
 
     /// A name's line in the table, keyed as written; a new one is the file's next line, or
-    /// `NOTHING` when it cannot be written, so a record never points at another name's line.
+    /// `NOTHING` when the table cannot be read or written, so a record never points at another name's line.
     fn index(&mut self, name: &str) -> u32 {
         if self.indices.is_none() {
-            self.indices = Some(self.load_indices());
+            self.indices = self.load_indices().ok();
         }
         let line = name.replace('\n', " ");
-        if let Some(known) = self.indices.as_ref().and_then(|(table, _)| table.get(&line)) {
+        let Some((table, _)) = &self.indices else { return NOTHING };
+        if let Some(known) = table.get(&line) {
             return *known;
         }
         if !self.write(format!("{line}\n").as_bytes(), &self.names(), None) {
@@ -170,21 +171,24 @@ impl Writer {
         next
     }
 
-    fn lines(&self) -> Vec<String> {
-        let text = std::fs::read_to_string(self.names()).unwrap_or_default();
+    fn lines(&self) -> std::io::Result<Vec<String>> {
+        let text = match std::fs::read_to_string(self.names()) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+            read => read?,
+        };
         let mut lines: Vec<String> = text.split('\n').map(str::to_owned).collect();
         lines.pop();
-        lines
+        Ok(lines)
     }
 
     /// Each name at its first line, and the number of lines, which a duplicate line sets above the names'.
-    fn load_indices(&self) -> (HashMap<String, u32>, u32) {
-        let lines = self.lines();
+    fn load_indices(&self) -> std::io::Result<(HashMap<String, u32>, u32)> {
+        let lines = self.lines()?;
         let mut table = HashMap::new();
         for (rank, line) in lines.iter().enumerate() {
             table.entry(line.clone()).or_insert(rank as u32);
         }
-        (table, lines.len() as u32)
+        Ok((table, lines.len() as u32))
     }
 
     fn write(&self, data: &[u8], path: &Path, header: Option<&[u8]>) -> bool {
@@ -276,6 +280,27 @@ mod tests {
         reopened.note(Kind::Exported, Some("/b.RW2"), 0, 0, None, day);
         assert_eq!(reopened.read().0[3].subject, 1);
         assert_eq!(reopened.read().1.len(), 3);
+    }
+
+    #[test]
+    fn a_table_of_names_the_disk_will_not_read_gives_no_wrong_name() {
+        let scratch = Scratch::new("journal-unread");
+        let day = Date::since_reference_date(812_000_000.0);
+        let noted = |path: &str| {
+            let journal = Journal::new(scratch.path().to_path_buf());
+            journal.note(Kind::Opened, Some(path), 0, 0, None, day);
+            journal.read().0.last().unwrap().subject
+        };
+        assert_eq!(noted("/a.RW2"), 0);
+        let (names, aside) = (scratch.path().join("names.txt"), scratch.path().join("aside"));
+        std::fs::rename(&names, &aside).unwrap();
+        // A folder standing there refuses the read as a disk does.
+        std::fs::create_dir(&names).unwrap();
+        assert_eq!(noted("/b.RW2"), NOTHING);
+        std::fs::remove_dir(&names).unwrap();
+        std::fs::rename(&aside, &names).unwrap();
+        // Twin: once it reads, the name takes the line after those it holds.
+        assert_eq!(noted("/b.RW2"), 1);
     }
 
     /// A gesture handed over returns at once, its write left to the journal's thread; a read waits

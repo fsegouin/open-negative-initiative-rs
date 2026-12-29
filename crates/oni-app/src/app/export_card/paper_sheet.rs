@@ -154,7 +154,7 @@ impl Ctl {
                             p.installed = offered.iter().filter(|u| !record.installed_files(u, &folder).is_empty()).cloned().collect();
                             p.offered = offered;
                         }
-                        Err(e) => p.message = Some(tr!("The page could not be read: {error}", error = e)),
+                        Err(why) => p.message = Some(tr!("The page could not be read: {error}", error = why)),
                     }
                 }
                 c.publish_papers();
@@ -212,7 +212,7 @@ impl Ctl {
                             }
                         }
                     }
-                    Err(e) => tr!("The download failed: {error}", error = e),
+                    Err(why) => tr!("The download failed: {error}", error = why),
                 };
                 let _ = std::fs::remove_dir_all(&folder);
                 {

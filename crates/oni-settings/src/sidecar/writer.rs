@@ -4,14 +4,15 @@
 use super::pending;
 use crate::Version;
 use crate::settings::PipelineSettings;
+use crate::threads::{self, Work};
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 mod landing;
-pub use landing::land;
+pub use landing::{land, land_said};
 pub(crate) use landing::lay;
 
 #[cfg(test)]
@@ -70,7 +71,7 @@ pub enum Outcome {
     Away,
     /// Another file stands at the original's path, as on a disk of the same name: the edits stay kept for theirs.
     Another,
-    /// The disk or the sidecar refused it, in its words.
+    /// The disk or the sidecar refused it, in the words its writer's disk gave it, or its write panicked.
     Refused(String),
 }
 
@@ -125,9 +126,13 @@ struct Inner {
     volume_of: Box<dyn Fn(&Path) -> Option<String> + Send + Sync>,
     disk: Arc<Disk>,
     answers: Mutex<Vec<Answer>>,
-    /// Called on a writer's thread once an answer waits.
+    /// Called on the thread that laid a write, once its answer waits.
     wake: Box<dyn Fn() + Send + Sync>,
+    /// Starts a volume's thread; whether it began.
+    start: Box<Start>,
 }
+
+type Start = dyn Fn(Work) -> bool + Send + Sync;
 
 #[derive(Default)]
 struct Queue {
@@ -147,6 +152,8 @@ struct Volume {
     name: Option<String>,
     queue: Mutex<Queue>,
     moved: Condvar,
+    /// Whether a thread takes its queue; without one, whoever hands it a write lays it.
+    served: AtomicBool,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -161,10 +168,21 @@ impl Writer {
 
     /// `new`, each snapshot laid by `disk`.
     pub fn on(disk: Arc<Disk>, volume_of: impl Fn(&Path) -> Option<String> + Send + Sync + 'static, wake: impl Fn() + Send + Sync + 'static) -> Writer {
+        // Named for no disk: a thread's name reaches crash reports and samples.
+        Writer::started_by(disk, volume_of, wake, |serve| threads::started("sidecar writes", serve))
+    }
+
+    /// `on`, each volume's thread started by `start`.
+    fn started_by(
+        disk: Arc<Disk>,
+        volume_of: impl Fn(&Path) -> Option<String> + Send + Sync + 'static,
+        wake: impl Fn() + Send + Sync + 'static,
+        start: impl Fn(Work) -> bool + Send + Sync + 'static,
+    ) -> Writer {
         static WRITERS: AtomicU64 = AtomicU64::new(0);
         let id = WRITERS.fetch_add(1, Ordering::Relaxed);
-        let inner = Inner { id, volumes: Mutex::default(), volume_of: Box::new(volume_of), disk, answers: Mutex::default(), wake: Box::new(wake) };
-        Writer { inner: Arc::new(inner) }
+        let (volume_of, wake, start) = (Box::new(volume_of), Box::new(wake), Box::new(start));
+        Writer { inner: Arc::new(Inner { id, volumes: Mutex::default(), volume_of, disk, answers: Mutex::default(), wake, start }) }
     }
 
     /// `snapshot` handed to its volume's writer in place of its sidecar's write not yet on disk: the newest wins.
@@ -182,6 +200,7 @@ impl Writer {
         if landing::landed_one(&self.inner, &volume, original, since).is_none() {
             pending::settle(&[original]);
         }
+        landing::unserved(&self.inner, &volume);
     }
 
     /// The answers come since the last call, oldest first.
@@ -264,21 +283,20 @@ fn queued(inner: &Arc<Inner>, original: PathBuf) {
     }
     drop(queue);
     volume.moved.notify_all();
+    landing::unserved(inner, &volume);
 }
 
-/// The volume `original` lies on, its writer started as its first write comes.
+/// The volume `original` lies on, its writer started as its first write comes, and asked again at each write while the
+/// system refuses it a thread.
 fn volume(inner: &Arc<Inner>, original: &Path) -> Arc<Volume> {
     let name = (inner.volume_of)(original);
     let mut volumes = lock(&inner.volumes);
-    if let Some(v) = volumes.get(&name) {
-        return v.clone();
-    }
-    let volume = Arc::new(Volume { name: name.clone(), queue: Mutex::default(), moved: Condvar::new() });
-    let (inner, serving) = (inner.clone(), volume.clone());
-    // Named for no disk: a thread's name reaches crash reports and samples.
-    let spawned = std::thread::Builder::new().name("sidecar writes".into()).spawn(move || landing::serve(&inner, &serving));
-    if spawned.is_ok() {
-        volumes.insert(name, volume.clone());
+    let anew = || Arc::new(Volume { name: name.clone(), queue: Mutex::default(), moved: Condvar::new(), served: AtomicBool::new(false) });
+    let volume = volumes.entry(name.clone()).or_insert_with(anew).clone();
+    // Told under the volumes' lock, so a volume never starts two threads.
+    if !volume.served.load(Ordering::Relaxed) {
+        let (serving, served) = (inner.clone(), volume.clone());
+        volume.served.store((inner.start)(Box::new(move || landing::serve(&serving, &served))), Ordering::Relaxed);
     }
     volume
 }

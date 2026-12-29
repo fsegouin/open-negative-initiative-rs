@@ -2,7 +2,6 @@
 
 use super::*;
 use crate::viewport::Viewport;
-use oni_i18n::tr;
 
 mod inputs;
 mod kept;
@@ -59,8 +58,8 @@ pub struct Device {
 
 impl Device {
     /// The process's one GPU (`oni_graph::gpu`): the high-performance adapter at its own limits.
-    pub fn open() -> Result<Device, String> {
-        let oni_graph::Gpu { instance, adapter, device, queue } = oni_graph::gpu().map_err(|e| e.to_string())?;
+    pub fn open() -> Result<Device, oni_graph::Error> {
+        let oni_graph::Gpu { instance, adapter, device, queue } = oni_graph::gpu()?;
         // Logged, not raised: a surface reconfigure that loses a race keeps its old size until the next frame.
         device.on_uncaptured_error(Arc::new(|e: wgpu::Error| crate::timing::line(&format!("wgpu error: {e}"))));
         Ok(Device { instance, adapter, device, queue })
@@ -128,7 +127,13 @@ impl Shared {
         self.0.wanted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let locked = self.0.engine.lock();
         self.0.wanted.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
-        locked.map(EngineGuard).map_err(|_| tr("the render engine failed earlier").into())
+        Ok(EngineGuard(locked.unwrap_or_else(|poisoned| {
+            // What a render that panicked holding it left half made is dropped.
+            self.0.engine.clear_poison();
+            let mut engine = poisoned.into_inner();
+            engine.trim();
+            engine
+        })))
     }
 
     /// Whether another thread holds the engine now, read without waiting: a check of who holds it, which no
@@ -156,7 +161,7 @@ impl Shared {
     /// The decode laid on the GPU beside the engine, band by band through the gate: a 24 MP upload
     /// holds the engine about 100 ms, which every render asked meanwhile would wait.
     pub fn upload(&self, l: &Linear) -> Result<Source, String> {
-        self.0.uploader.upload(l.width as u32, l.height as u32, &l.pixels).map_err(|e| e.to_string())
+        self.0.uploader.upload(l.width as u32, l.height as u32, &l.pixels).map_err(undrawn)
     }
 
     /// `Engine::prepare` with the upload outside the engine.
@@ -276,7 +281,7 @@ impl Engine {
     /// rendered once, so a notch starts from resident pixels.
     pub fn prepare(&mut self, decoded: Decoded) -> Result<Negative, String> {
         let l = decoded.linear;
-        let source = self.graph.upload_half(l.width as u32, l.height as u32, &l.pixels).map_err(|e| e.to_string())?;
+        let source = self.graph.upload_half(l.width as u32, l.height as u32, &l.pixels).map_err(undrawn)?;
         drop(l.pixels);
         self.reduce(source, (l.width, l.height), (decoded.full_width, decoded.undeclared, decoded.seed))
     }
@@ -288,7 +293,7 @@ impl Engine {
         if long > PREVIEW_SIDE {
             image = image.lanczos(PREVIEW_SIDE as f64 / long as f64);
         }
-        let preview = self.graph.materialise_half(&rebuilt_edge(image)).map_err(|e| e.to_string())?;
+        let preview = self.graph.materialise_half(&rebuilt_edge(image)).map_err(undrawn)?;
         drop(source);
         self.graph.purge();
         let full_height = full_width * size.1 as f64 / size.0.max(1) as f64;
@@ -301,14 +306,14 @@ impl Engine {
         let negative = self.prepare(decoded)?;
         let image = Image::new(&negative.preview);
         let region = image.extent();
-        let pixels = self.graph.render(&image, region, None).map_err(|e| e.to_string())?;
+        let pixels = self.graph.render(&image, region, None).map_err(undrawn)?;
         Ok(Linear { width: region.w as usize, height: region.h as usize, pixels })
     }
 
     /// A frame's full-resolution decode laid on the GPU as it is, for a zoom past the preview.
     pub fn full(&mut self, decoded: Decoded) -> Result<Source, String> {
         let l = decoded.linear;
-        self.graph.upload_half(l.width as u32, l.height as u32, &l.pixels).map_err(|e| e.to_string())
+        self.graph.upload_half(l.width as u32, l.height as u32, &l.pixels).map_err(undrawn)
     }
 
     /// `Pipeline.apply` on the preview, reduced first to a long side of `side` when given: a thumbnail's often, its
@@ -319,10 +324,10 @@ impl Engine {
         let request = Request { scale, full_width: Some(negative.full_width), ..Request::default() };
         self.read_custom(settings);
         let inputs = inputs_of(&self.patches, &self.custom, settings, negative.seed, None);
-        let image = self.pipeline.image(&mut self.graph, &negative.preview, settings, &request, &inputs).map_err(|e| e.to_string())?;
+        let image = self.pipeline.image(&mut self.graph, &negative.preview, settings, &request, &inputs).map_err(undrawn)?;
         let image = self.proof.laid(&mut self.graph, image, settings)?;
         let region = image.extent();
-        let pixels = self.graph.render(&image, region, None).map_err(|e| e.to_string())?;
+        let pixels = self.graph.render(&image, region, None).map_err(undrawn)?;
         Ok(Linear { width: region.w as usize, height: region.h as usize, pixels })
     }
 
@@ -333,12 +338,12 @@ impl Engine {
         others.corrections.retain(|other| other.id != c.id);
         self.read_custom(&others);
         let inputs = Inputs { patches: patches_for(&self.patches, &others), ..Inputs::default() };
-        let healed = self.pipeline.patched(&mut self.graph, Image::new(full), &others, 1.0, &inputs).map_err(|e| e.to_string())?;
+        let healed = self.pipeline.patched(&mut self.graph, Image::new(full), &others, 1.0, &inputs).map_err(undrawn)?;
         let e = healed.extent();
         let size = (f64::from(e.w), f64::from(e.h));
         let win = crate::heal::search_window(c, size.0, size.1);
         let region = Rect::new(e.x + win[0] as i32, e.y + win[1] as i32, win[2] as u32, win[3] as u32);
-        let pixels = self.graph.render(&healed, region, None).map_err(|e| e.to_string())?;
+        let pixels = self.graph.render(&healed, region, None).map_err(undrawn)?;
         let r = crate::heal::Region { x: win[0] as i64, y: win[1] as i64, width: region.w as usize, height: region.h as usize, pixels, frame_width: size.0, frame_height: size.1, awaited: vec![] };
         Ok((r.awaiting(oni_pipeline::corrections::laid_with(&settings.corrections, c).filter(|other| !inputs.patches.contains_key(&other.id))), size))
     }
@@ -348,9 +353,9 @@ impl Engine {
     pub fn framed_whole(&mut self, full: &Source, settings: &PipelineSettings) -> Result<(usize, Vec<[f32; 4]>), String> {
         self.read_custom(settings);
         let inputs = inputs_of(&self.patches, &self.custom, settings, [0, 0], None);
-        let framed = self.pipeline.framed(&mut self.graph, Image::new(full), settings, 1.0, &inputs).map_err(|e| e.to_string())?;
+        let framed = self.pipeline.framed(&mut self.graph, Image::new(full), settings, 1.0, &inputs).map_err(undrawn)?;
         let e = framed.extent();
-        let pixels = self.graph.render(&framed, e, None).map_err(|e| e.to_string())?;
+        let pixels = self.graph.render(&framed, e, None).map_err(undrawn)?;
         self.graph.purge();
         Ok((e.w as usize, pixels))
     }
@@ -361,10 +366,10 @@ impl Engine {
     pub fn loupe(&mut self, (full, seed): (&Source, [u32; 2]), settings: &PipelineSettings, viewport: &Viewport, drawable: (f64, f64), magnification: f64) -> Result<Option<(Source, Rect)>, String> {
         self.read_custom(settings);
         let inputs = inputs_of(&self.patches, &self.custom, settings, seed, None);
-        let image = self.pipeline.image(&mut self.graph, full, settings, &Request::default(), &inputs).map_err(|e| e.to_string())?;
+        let image = self.pipeline.image(&mut self.graph, full, settings, &Request::default(), &inputs).map_err(undrawn)?;
         let image = self.proof.laid(&mut self.graph, image, settings)?;
         let Some(zone) = crate::loupe::region(image.extent(), viewport, drawable, magnification) else { return Ok(None) };
-        let source = self.graph.materialise_region(&image, zone).map_err(|e| e.to_string())?;
+        let source = self.graph.materialise_region(&image, zone).map_err(undrawn)?;
         Ok(Some((source, zone)))
     }
 
@@ -382,6 +387,6 @@ impl Engine {
     pub fn unproofed(&mut self, source: &Source, seed: [u32; 2], settings: &PipelineSettings, request: &Request) -> Result<Image, String> {
         self.read_custom(settings);
         let inputs = inputs_of(&self.patches, &self.custom, settings, seed, None);
-        self.pipeline.image(&mut self.graph, source, settings, request, &inputs).map_err(|e| e.to_string())
+        self.pipeline.image(&mut self.graph, source, settings, request, &inputs).map_err(undrawn)
     }
 }

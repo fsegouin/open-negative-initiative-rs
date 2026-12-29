@@ -222,7 +222,7 @@ impl Places {
 /// Each place's identity read off the interface thread, as a volume asleep can hold a `statfs`;
 /// `land` takes what was read, for the holder of the places to keep and write.
 pub fn record(places: Places, identify: Identify, land: impl FnOnce(Places) + Send + 'static) {
-    std::thread::spawn(move || land(places.noted(|p| place(p, &identify))));
+    oni_settings::threads::run("places", move || land(places.noted(|p| place(p, &identify))));
 }
 
 #[cfg(test)]

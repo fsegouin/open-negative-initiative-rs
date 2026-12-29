@@ -3,6 +3,11 @@
 use super::*;
 
 impl Ctl {
+    /// A preset the disk refused, told by a notice, which wraps, under the gesture's `title`.
+    pub(super) fn preset_unsaved(&self, title: &str, error: &std::io::Error) {
+        self.told(title, &tr!("The preset cannot be saved: {error}.", error = oni_library::refusal::cause(error)));
+    }
+
     /// Through `save`, so an edit rewrites the file in place; a preset unchanged writes nothing.
     pub(super) fn commit_preset(&self, preset: &Preset) {
         if self.state.borrow().shelf.held.iter().any(|p| p == preset) {
@@ -10,14 +15,14 @@ impl Ctl {
         }
         match presets::save(preset, &self.presets_folder()) {
             Ok(()) => self.reload_presets(),
-            Err(e) => self.say(&e.to_string()),
+            Err(e) => self.preset_unsaved(tr("Something Went Wrong"), &e),
         }
     }
 
     pub(super) fn duplicate_preset(&self, id: Id) -> Option<Preset> {
         let copy = self.held(id)?.duplicated();
         if let Err(e) = presets::save(&copy, &self.presets_folder()) {
-            self.say(&e.to_string());
+            self.preset_unsaved(tr("Something Went Wrong"), &e);
             return None;
         }
         self.reload_presets();
@@ -31,7 +36,7 @@ impl Ctl {
         }
         let folder = self.presets_folder();
         let s = self.state.borrow();
-        presets::delete(&preset, &folder, &mut |p: &Path| (s.discard)(p));
+        presets::delete(&preset, &folder, &mut |p: &Path| (s.discard)(p).inspect_err(|e| oni_library::refusal::logged(e)));
         drop(s);
         self.reload_presets();
     }
@@ -40,9 +45,9 @@ impl Ctl {
     pub(super) fn share_preset(&self, id: Id) {
         let Some(preset) = self.held(id) else { return };
         let Some(destination) = system::save_file(tr("Share Preset"), &presets::file_name(&preset), &["json"]) else { return };
-        let written = presets::shareable(&preset).map_err(|e| e.to_string()).and_then(|t| std::fs::write(&destination, t).map_err(|e| e.to_string()));
+        let written = presets::shareable(&preset).map_err(std::io::Error::other).and_then(|t| std::fs::write(&destination, t));
         if let Err(e) = written {
-            self.say(&e);
+            self.preset_unsaved(tr("Share Preset"), &e);
         }
     }
 
@@ -51,7 +56,10 @@ impl Ctl {
         let Some(preset) = self.held(id) else { return };
         match presets::share_code(&preset) {
             Ok(code) => system::set_text(&code),
-            Err(e) => self.say(&e.to_string()),
+            Err(e) => {
+                oni_library::refusal::logged(&e);
+                self.told(tr("Copy Preset Code"), tr("The preset code cannot be made."));
+            }
         }
     }
 
@@ -72,7 +80,9 @@ impl Ctl {
         let name = incoming.name.clone();
         let taken = presets::adopting(vec![incoming], &self.presets_folder());
         self.reload_presets();
-        if taken.is_empty() {
+        if let Some(e) = taken.unsaved.first() {
+            self.preset_unsaved(tr("Something Went Wrong"), e);
+        } else if taken.is_empty() {
             self.advise(&tr!("\u{201c}{name}\u{201d} Is Already in Your Presets", name = name), "");
         }
     }
@@ -88,17 +98,25 @@ impl Ctl {
     pub fn import_preset_files(&self, paths: &[PathBuf]) {
         let taken = presets::importing(paths, &self.presets_folder());
         self.reload_presets();
-        let skipped = paths.len() - taken.len();
-        if skipped == 0 {
+        let (unread, unsaved) = (taken.refused.len(), taken.unsaved.len());
+        let skipped = paths.len() - taken.len() - unread - unsaved;
+        if skipped + unread + unsaved == 0 {
             return;
         }
         let title = if taken.is_empty() { tr("No Preset Imported").to_string() } else { tr!("{taken} of {total} Presets Imported", taken = taken.len(), total = paths.len()) };
-        let message = trn(
+        let left_out = trn(
             "One file was left out: it is already in your presets, or it is not a preset.",
             "{n} files were left out: they are already in your presets, or they are not presets.",
             skipped as u64,
         );
-        self.advise(&title, &message);
+        if unread + unsaved == 0 {
+            return self.advise(&title, &left_out);
+        }
+        let because = |head: String, why: String| format!("{}.", tr!("{head}: {why}", head = head, why = why));
+        let unread = taken.refused.first().map(|e| because(trn("One file could not be read", "{n} files could not be read", unread as u64), oni_library::refusal::unread(e)));
+        let unsaved = taken.unsaved.first().map(|e| because(trn("One preset could not be saved", "{n} presets could not be saved", unsaved as u64), oni_library::refusal::cause(e)));
+        let said: Vec<String> = unread.into_iter().chain(unsaved).chain((skipped > 0).then_some(left_out)).collect();
+        self.told(&title, &said.join(" "));
     }
 
     pub(in crate::app) fn show_presets_folder(&self) {

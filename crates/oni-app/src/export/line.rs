@@ -123,9 +123,21 @@ pub fn opening_line(path: &Path, roll: Option<&Film>, artist: &str, copyright: &
     Line { row, facts, opened, default_body, default_lens, digital }
 }
 
-/// What a hand set on `path`'s line kept in its sidecar, once its file is written.
-pub fn keep_line(path: &Path, typed: &ExifLine) {
-    let _ = oni_settings::sidecar::set_exif(typed.clone(), path, oni_decode::decodes_via_mosaic(path));
+/// What a hand set on `path`'s line kept in its sidecar, once its file is written; why it is not, in words, unless the
+/// sidecar holds the same already.
+pub fn keep_line(path: &Path, typed: &ExifLine) -> Option<String> {
+    use oni_settings::sidecar::{self, Error};
+    let mosaic = oni_decode::decodes_via_mosaic(path);
+    let refused = sidecar::set_exif(typed.clone(), path, mosaic).err()?;
+    if sidecar::read(path, mosaic).map_or(typed.is_empty(), |kept| kept.exif == *typed) {
+        return None;
+    }
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let cause = match &refused {
+        Error::Io(e) => oni_library::refusal::cause(e),
+        other => oni_library::refusal::unread_part(other),
+    };
+    Some(oni_i18n::tr!("The EXIF typed on “{name}” is not kept: {cause}.", name = oni_i18n::named(&name), cause = cause))
 }
 
 #[cfg(test)]
@@ -153,6 +165,22 @@ mod tests {
 
     fn roll(stock: usize, body: &str) -> Film {
         Film { stock: Some(stocks()[stock].id.into()), camera_body: Some(body.into()), ..Film::new("roll") }
+    }
+
+    #[test]
+    fn a_line_the_sidecar_cannot_take_is_told() {
+        let path = frame("untaken");
+        // A folder stands where the sidecar goes: it is neither read nor written.
+        let beside = oni_settings::sidecar::url_for(&path);
+        std::fs::create_dir_all(&beside).unwrap();
+        let typed = ExifLine { lens: Some("Elmarit 28".into()), ..ExifLine::default() };
+        assert!(keep_line(&path, &typed).is_some_and(|told| told.contains("frame.RW2")));
+        // Twins: a line with nothing typed loses nothing, and one the sidecar takes is kept.
+        assert_eq!(keep_line(&path, &ExifLine::default()), None);
+        std::fs::remove_dir(&beside).unwrap();
+        assert_eq!(keep_line(&path, &typed), None);
+        assert_eq!(oni_settings::sidecar::read(&path, true).unwrap().exif, typed);
+        cleared(&path);
     }
 
     #[test]

@@ -70,7 +70,10 @@ pub(super) fn written(drafts: Drafts) -> Vec<String> {
     drafts
         .into_iter()
         .filter_map(|part| prepare::write(Path::new(&part.folder), &part.frames, part.draft.as_ref()).err())
-        .map(|e| oni_library::refusal::said(&e))
+        .map(|e| match e {
+            oni_settings::sidecar::Error::Io(e) => oni_library::refusal::cause(&e),
+            other => oni_library::refusal::said(&other),
+        })
         .collect()
 }
 

@@ -4,7 +4,9 @@
 use super::*;
 use notify::{RecursiveMode, Watcher};
 use oni_pipeline::stocks::{Loader, Reloaded, Told};
-use std::sync::mpsc::{self, RecvTimeoutError, Sender};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
+
+mod why;
 
 /// The folder's name inside the support folder.
 pub const FOLDER: &str = "Stocks";
@@ -67,25 +69,32 @@ pub(in crate::app) fn start(support: &Path) -> Watching {
         {
             crate::timing::line(&format!("stock files: the folder is not watched ({e})"));
         }
-        loop {
-            match inbox.recv() {
-                Ok(Order::Changed) => {}
-                Ok(Order::Stop) | Err(_) => return,
-            }
-            loop {
-                match inbox.recv_timeout(QUIET) {
-                    Ok(Order::Changed) => {}
-                    Ok(Order::Stop) | Err(RecvTimeoutError::Disconnected) => return,
-                    Err(RecvTimeoutError::Timeout) => break,
-                }
-            }
+        following(&inbox, || {
             if let Some(reloaded) = loader.reload() {
                 crate::timing::line(&format!("stock files read again: {}", counted(&reloaded)));
                 with_shell(move |c| c.stocks_changed(reloaded));
             }
-        }
+        });
     });
     Watching { orders }
+}
+
+/// `reread` after each burst of changes until the watch stops; a panic on the files as they stand ends that read alone.
+fn following(inbox: &Receiver<Order>, mut reread: impl FnMut()) {
+    loop {
+        match inbox.recv() {
+            Ok(Order::Changed) => {}
+            Ok(Order::Stop) | Err(_) => return,
+        }
+        loop {
+            match inbox.recv_timeout(QUIET) {
+                Ok(Order::Changed) => {}
+                Ok(Order::Stop) | Err(RecvTimeoutError::Disconnected) => return,
+                Err(RecvTimeoutError::Timeout) => break,
+            }
+        }
+        oni_settings::threads::here(&mut reread);
+    }
 }
 
 /// The catalogue's counts, for the log: no file is named there.
@@ -115,13 +124,41 @@ impl Ctl {
     /// Each file refused, told by its name, which the log masks.
     pub(in crate::app) fn stocks_refused(&self, refused: &[Told]) {
         for told in refused {
-            let (name, why) = (&told.refusal.name, &told.refusal.reason);
+            oni_library::refusal::logged(&why::exact(&told.refusal.reason));
+            let (name, why) = (&told.refusal.name, why::said(&told.refusal.reason.why));
             let message = if told.earlier_kept {
-                tr!("{file} is not used as it stands, its last version that read stays in use: {why}", file = oni_i18n::named(name), why = why)
+                tr!("{file} is not used as it stands, its last version that read stays in use: {why}.", file = oni_i18n::named(name), why = why)
             } else {
-                tr!("{file} is not used: {why}", file = oni_i18n::named(name), why = why)
+                tr!("{file} is not used: {why}.", file = oni_i18n::named(name), why = why)
             };
             self.told(tr("Stock files"), &message);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn files_whose_read_panics_are_read_again_at_the_next_change() {
+        let (orders, inbox) = mpsc::channel();
+        let (read, at) = mpsc::channel();
+        let mut reads = 0;
+        let thread = std::thread::spawn(move || {
+            following(&inbox, || {
+                reads += 1;
+                read.send(reads).unwrap();
+                assert!(reads > 1, "the first read fails");
+            });
+        });
+        let next = || {
+            orders.send(Order::Changed).unwrap();
+            at.recv_timeout(Duration::from_secs(10))
+        };
+        assert_eq!((next(), next()), (Ok(1), Ok(2)));
+        // Twin: a watch stopped reads nothing more.
+        orders.send(Order::Stop).unwrap();
+        assert!(thread.join().is_ok() && at.recv().is_err());
     }
 }

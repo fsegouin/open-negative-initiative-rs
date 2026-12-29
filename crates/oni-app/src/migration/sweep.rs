@@ -10,7 +10,7 @@ use oni_library::navigator::Computer;
 use oni_library::presence::{self, Away, Presence};
 use oni_library::{library, paths, roots};
 use oni_settings::migrate::{self, Refusal, Standing};
-use oni_settings::{document, sidecar};
+use oni_settings::{document, sidecar, threads};
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -61,7 +61,7 @@ impl Drop for Sweep {
 /// Whether a sweep is owed: none ended at this format, or places left to take once they answer.
 /// A file left as it was owes none: it is said once and taken again only by a read once it changed.
 pub fn due(ledger: &Ledger) -> bool {
-    ledger.sidecars < document::VERSION || !ledger.pending.is_empty()
+    ledger.sidecars < document::VERSION || !ledger.pending.is_empty() || !ledger.alone.is_empty()
 }
 
 /// Where a sweep reads and writes: the support folder, the caches, the volumes.
@@ -78,6 +78,11 @@ pub fn start(place: Place) -> Option<Sweep> {
     if !due(&ledger) {
         return None;
     }
+    begun(move |progress, alive| swept(&place, &ledger, progress, alive))
+}
+
+/// `work` on the sweep's own thread, running until it ends; one that panicked wrote no ledger, so it is owed still.
+fn begun(work: impl FnOnce(&Arc<Progress>, &Arc<AtomicBool>) + Send + 'static) -> Option<Sweep> {
     let progress = Arc::new(Progress { running: AtomicBool::new(true), ..Progress::default() });
     let alive = Arc::new(AtomicBool::new(true));
     let (p, a) = (progress.clone(), alive.clone());
@@ -85,59 +90,65 @@ pub fn start(place: Place) -> Option<Sweep> {
     let worker = std::thread::Builder::new()
         .name("migration".into())
         .spawn(move || {
-            swept(&place, &ledger, &p, &a);
+            threads::here(|| work(&p, &a));
+            p.running.store(false, Ordering::Relaxed);
             let _ = end.send(());
         })
         .ok()?;
     Some(Sweep { progress, alive, worker: Some(worker), ended })
 }
 
-/// What one volume's thread left: the places to take again, the files left as they were, the
-/// folders it went through whole.
+/// What one volume's thread left: the places to take again, each with whether what lies below it is taken too, the
+/// files left as they were, the folders it went through whole.
 #[derive(Default)]
 struct Part {
-    pending: Vec<String>,
+    pending: Vec<(String, bool)>,
     left: Vec<(String, Left)>,
     passed: Vec<String>,
     /// Files of `passed` folders not taken again, as they were left unchanged.
     kept: HashSet<String>,
 }
 
-fn swept(place: &Place, ledger: &Ledger, progress: &Arc<Progress>, alive: &Arc<AtomicBool>) {
+pub(super) fn swept(place: &Place, ledger: &Ledger, progress: &Arc<Progress>, alive: &Arc<AtomicBool>) {
     let started = std::time::Instant::now();
     let live = || alive.load(Ordering::Relaxed);
     // Once a whole sweep ended at this format, only the places left pending are taken again.
     let whole = ledger.sidecars < document::VERSION;
-    let plan = if whole { walk::planned(&place.support, &place.caches, &ledger.pending, &live) } else { walk::Plan { trees: ledger.pending.clone(), folders: Vec::new() } };
+    let plan = if whole { walk::planned(&place.support, &place.caches, &ledger.pending, &live) } else { walk::Plan { trees: ledger.pending.clone(), folders: Vec::new() } }.with(&ledger.alone);
     let mut volumes: BTreeMap<String, Vec<(String, bool)>> = BTreeMap::new();
     for (path, tree) in plan.trees.iter().map(|t| (t, true)).chain(plan.folders.iter().map(|f| (f, false))) {
         volumes.entry(place.computer.volume_root(path).unwrap_or_default()).or_default().push((path.clone(), tree));
     }
     let known = Arc::new(ledger.left.clone());
-    let threads: Vec<JoinHandle<Part>> = volumes
-        .into_values()
-        .filter_map(|units| {
-            let (progress, alive, computer, known) = (progress.clone(), alive.clone(), place.computer.clone(), known.clone());
-            let index = LibraryIndex::default_path(&place.caches);
-            std::thread::Builder::new().name("migration volume".into()).spawn(move || volume(&units, &computer, &index, &known, &progress, &alive)).ok()
-        })
-        .collect();
-    let mut part = Part::default();
-    for thread in threads {
-        if let Ok(p) = thread.join() {
-            part.pending.extend(p.pending);
-            part.left.extend(p.left);
-            part.passed.extend(p.passed);
-            part.kept.extend(p.kept);
-        }
+    let (send, parts) = channel();
+    let mut owed = volumes.clone();
+    for (name, units) in volumes {
+        let (progress, alive, computer, known, send) = (progress.clone(), alive.clone(), place.computer.clone(), known.clone(), send.clone());
+        let index = LibraryIndex::default_path(&place.caches);
+        // Refused its thread, a volume is swept on this one: left out, the ledger would say it done.
+        threads::run("migration volume", move || {
+            let _ = send.send((name, volume(&units, &computer, &index, &known, &progress, &alive)));
+        });
     }
-    let pending: BTreeSet<String> = part.pending.into_iter().collect();
+    drop(send);
+    let mut part = Part::default();
+    for (name, p) in parts {
+        owed.remove(&name);
+        part.pending.extend(p.pending);
+        part.left.extend(p.left);
+        part.passed.extend(p.passed);
+        part.kept.extend(p.kept);
+    }
+    // A volume whose sweep panicked says nothing: its places stay owed, for the next launch.
+    part.pending.extend(owed.into_values().flatten());
+    let owed: BTreeSet<(String, bool)> = part.pending.into_iter().collect();
+    let places = |tree: bool| owed.iter().filter(|(_, whole)| *whole == tree).map(|(path, _)| path.clone()).collect::<Vec<_>>();
     if live() {
         let ended = ledger::update(&place.support, |now| {
             if whole {
                 now.sidecars = document::VERSION;
             }
-            now.pending = pending.iter().cloned().collect();
+            (now.pending, now.alone) = (places(true), places(false));
             let passed: HashSet<&str> = part.passed.iter().map(String::as_str).collect();
             now.left.retain(|path, _| !passed.contains(paths::parent(path).as_str()) || part.kept.contains(path));
             for (path, mut left) in part.left {
@@ -155,16 +166,15 @@ fn swept(place: &Place, ledger: &Ledger, progress: &Arc<Progress>, alive: &Arc<A
         started.elapsed().as_secs_f64(),
         progress.migrated.load(Ordering::Relaxed),
         progress.refused.load(Ordering::Relaxed),
-        pending.len(),
+        owed.len(),
         if live() { "" } else { ", stopped" },
     ));
-    progress.running.store(false, Ordering::Relaxed);
 }
 
-/// A place that did not answer, as its disk says: pending while its disk is away, else said once and dropped.
-fn unanswered(place: &str, presence: Presence, part: &mut Part) {
+/// A place that did not answer, as its disk says, with whether what lies below it is asked too: pending while its disk is away, else said once and dropped.
+fn unanswered((place, tree): (&str, bool), presence: Presence, part: &mut Part) {
     match presence {
-        Presence::Offline(Away::Disconnected) => part.pending.push(place.to_owned()),
+        Presence::Offline(Away::Disconnected) => part.pending.push((place.to_owned(), tree)),
         Presence::Missing => timing::line(&format!("migration: {} is gone from its disk, dropped", token(place))),
         Presence::Offline(Away::Denied) => timing::line(&format!("migration: {} refuses to be read, left as it is", token(place))),
         Presence::Present => {}
@@ -187,7 +197,7 @@ fn volume(units: &[(String, bool)], computer: &Computer, index: &Path, known: &B
                 break;
             }
             for (place, presence) in &survey.away {
-                unanswered(place, *presence, &mut part);
+                unanswered((place, true), *presence, &mut part);
             }
             if survey.away.keys().any(|u| paths::same(u, path)) {
                 continue;
@@ -205,7 +215,7 @@ fn volume(units: &[(String, bool)], computer: &Computer, index: &Path, known: &B
                 break;
             }
             if let Err(e) = brought(&folder, index.as_ref(), known, progress, &live, &mut part) {
-                unanswered(&folder, presence::refused(&folder, &e, computer), &mut part);
+                unanswered((&folder, *tree), presence::refused(&folder, &e, computer), &mut part);
             }
             progress.done.fetch_add(1, Ordering::Relaxed);
         }
@@ -282,10 +292,5 @@ pub fn bring_bytes(photo: &str, bytes: &[u8]) -> bool {
 /// A sweep handle around `work`, for the checks of its quit.
 #[cfg(test)]
 pub(super) fn around(work: impl FnOnce() + Send + 'static) -> Sweep {
-    let (end, ended) = channel();
-    let worker = std::thread::spawn(move || {
-        work();
-        let _ = end.send(());
-    });
-    Sweep { progress: Arc::default(), alive: Arc::new(AtomicBool::new(true)), worker: Some(worker), ended }
+    begun(|_, _| work()).expect("a thread")
 }

@@ -7,7 +7,7 @@ impl Ctl {
     /// band, which lays every roll in one run, gives the photos of the frame's folder alone.
     pub(in crate::app) fn roll_of(self: &Rc<Self>, targets: Vec<String>, then: impl FnOnce(&Rc<Ctl>, Vec<String>, usize) + Send + 'static) {
         let gather = self.gathering(targets);
-        std::thread::spawn(move || {
+        oni_settings::threads::run("gathering a roll", move || {
             let (paths, left) = gather();
             with_shell(move |c| then(c, paths, left));
         });

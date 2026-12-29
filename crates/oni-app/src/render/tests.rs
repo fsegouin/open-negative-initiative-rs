@@ -367,3 +367,13 @@ fn a_notch_made_ahead_renders_as_the_notch_made_on_its_own() {
     let _ = shown(&mut engine, &other, &rest);
     assert!(engine.preload(&other, &next).unwrap());
 }
+
+#[test]
+fn a_missing_pass_is_named_to_the_reader_and_never_to_the_log() {
+    let passes = oni_settings::frame::RgbPasses { red: "Julie R.tif".into(), green: "Julie G.tif".into(), blue: "Julie B.tif".into(), registration: None };
+    let why = composed(Path::new("/nowhere/lead.tif"), &passes, |_| Err(String::new())).err().unwrap();
+    assert_eq!(oni_i18n::spoken(&why), "Its red pass “Julie R.tif” is missing beside it.");
+    assert!(!crate::anonymity::scrubbed(&why, "").contains("Julie"), "{why}");
+    // Twin: the same words unmarked reach the log whole.
+    assert!(crate::anonymity::scrubbed(&oni_i18n::spoken(&why), "").contains("Julie"));
+}

@@ -70,9 +70,7 @@ pub(super) fn plot(job: impl FnOnce(&mut Plotter) + Send + 'static) {
             .name("plots".into())
             .spawn(move || {
                 let mut plotter = Plotter::default();
-                for job in rx {
-                    job(&mut plotter);
-                }
+                oni_settings::threads::serve(rx, |job: Job| job(&mut plotter));
             })
             .expect("the plotting thread starts");
         tx
@@ -288,5 +286,16 @@ mod tests {
         // Twins: the slot not cleared, and a trace asked after the clear, both land.
         assert!(lands(Slot::Curves, curves));
         assert!(lands(Slot::Levels, clears(Slot::Levels)));
+    }
+
+    #[test]
+    fn a_trace_that_panics_leaves_the_next_ones_traced() {
+        let (done, at) = mpsc::channel();
+        plot(|_| panic!("the trace fails"));
+        plot(move |_| done.send(()).unwrap());
+        assert!(at.recv_timeout(std::time::Duration::from_secs(10)).is_ok());
+        // Twin: a thread running them bare ends on the first.
+        let bare: [fn(); 1] = [|| panic!("the trace fails")];
+        assert!(std::thread::spawn(move || bare.into_iter().for_each(|job| job())).join().is_err());
     }
 }

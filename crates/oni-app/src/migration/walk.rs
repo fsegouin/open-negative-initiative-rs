@@ -16,6 +16,18 @@ pub struct Plan {
     pub folders: Vec<String>,
 }
 
+impl Plan {
+    /// This plan with `alone` among its folders, but those it already takes.
+    pub fn with(mut self, alone: &[String]) -> Plan {
+        for folder in alone {
+            if !self.folders.contains(folder) && !self.trees.iter().any(|t| paths::holds(t, folder) || paths::same(t, folder)) {
+                self.folders.push(folder.clone());
+            }
+        }
+        self
+    }
+}
+
 /// The trees and the folders of `support` and `caches`, the ledger's pending ones among the trees, each
 /// by the spelling a survey gives it; a tree inside another and a folder inside a tree are left to the tree.
 /// `alive` is read before each path is spelt, as spelling one on a mount that stopped answering waits.
@@ -64,5 +76,9 @@ mod tests {
         // Twin: a folder beside a tree, not inside it, stays a folder of its own.
         let beside = super::plan(vec!["/Scans".into()], ["/Scans 2".to_string()].into());
         assert_eq!(beside.folders, ["/Scans 2"]);
+        // Folders owed alone stay so, each once, and one inside a tree is the tree's.
+        let owed = ["/Scans/Roll 9", "/Users/me/Desktop", "/Users/me/Pictures"].map(String::from);
+        let with = plan.with(&owed);
+        assert_eq!((with.trees.len(), with.folders), (2, vec!["/Users/me/Desktop".to_string(), "/Users/me/Pictures".into()]));
     }
 }

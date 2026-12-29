@@ -22,9 +22,9 @@ impl Engine {
                     Some(i) => self.fitted.ahead.remove(i).1,
                     None => {
                         let inputs = inputs_of(&self.patches, &self.custom, settings, negative.seed, Some(&negative.preview));
-                        let image = self.pipeline.scan(&mut self.graph, &negative.preview, settings, &request, &inputs).map_err(|e| e.to_string())?;
+                        let image = self.pipeline.scan(&mut self.graph, &negative.preview, settings, &request, &inputs).map_err(undrawn)?;
                         let at = std::time::Instant::now();
-                        let made = self.graph.materialise_half_cached(&image, Some(&mut self.fitted.scan_stages)).map_err(|e| e.to_string())?;
+                        let made = self.graph.materialise_half_cached(&image, Some(&mut self.fitted.scan_stages)).map_err(undrawn)?;
                         self.fitted.made += 1;
                         crate::timing::line(&format!("a digital photo's preview scan made, {} px wide, encoded in {:.0} ms", made.extent().w, at.elapsed().as_secs_f64() * 1000.0));
                         made
@@ -51,7 +51,7 @@ impl Engine {
         };
         if !self.fitted.held && started {
             let inputs = inputs_of(&self.patches, &self.custom, settings, negative.seed, Some(&negative.preview));
-            let image = self.pipeline.scan(&mut self.graph, full, settings, &request, &inputs).map_err(|e| e.to_string())?;
+            let image = self.pipeline.scan(&mut self.graph, full, settings, &request, &inputs).map_err(undrawn)?;
             self.fitted.building = Some((key, self.graph.half_build(&image, SCAN_BAND)));
         }
         Ok((preview, None))
@@ -61,7 +61,7 @@ impl Engine {
     pub fn scan_band(&mut self) -> Result<bool, String> {
         let Some((key, build)) = self.fitted.building.as_mut() else { return Ok(false) };
         let key = *key;
-        let Some(made) = self.graph.half_step(build, None).map_err(|e| e.to_string())? else { return Ok(true) };
+        let Some(made) = self.graph.half_step(build, None).map_err(undrawn)? else { return Ok(true) };
         self.fitted.building = None;
         self.fitted.made += 1;
         crate::timing::line(&format!("a digital photo's full scan made, {} px wide, a band at a time", made.extent().w));
@@ -79,7 +79,7 @@ impl Engine {
     fn scan_key(&mut self, negative: &Negative, source: &Source, settings: &PipelineSettings) -> Result<u64, String> {
         let request = Request { full_width: Some(negative.full_width), ..Request::default() };
         let inputs = Inputs { keyed: true, ..inputs_of(&self.patches, &self.custom, settings, negative.seed, Some(&negative.preview)) };
-        Ok(self.pipeline.scan(&mut self.graph, source, settings, &request, &inputs).map_err(|e| e.to_string())?.key())
+        Ok(self.pipeline.scan(&mut self.graph, source, settings, &request, &inputs).map_err(undrawn)?.key())
     }
 
     /// Whether a digital photo's full scan is under way.
@@ -118,11 +118,11 @@ impl Engine {
         if self.fitted.ahead_build.as_ref().is_none_or(|(k, _)| *k != key) {
             let request = Request { full_width: Some(negative.full_width), ..Request::default() };
             let inputs = inputs_of(&self.patches, &self.custom, settings, negative.seed, Some(&negative.preview));
-            let image = self.pipeline.scan(&mut self.graph, &negative.preview, settings, &request, &inputs).map_err(|e| e.to_string())?;
+            let image = self.pipeline.scan(&mut self.graph, &negative.preview, settings, &request, &inputs).map_err(undrawn)?;
             self.fitted.ahead_build = Some((key, self.graph.half_build(&image, SCAN_BAND)));
         }
         let (_, build) = self.fitted.ahead_build.as_mut().expect("a scan ahead under way");
-        let Some(made) = self.graph.half_step(build, None).map_err(|e| e.to_string())? else { return Ok(Some(true)) };
+        let Some(made) = self.graph.half_step(build, None).map_err(undrawn)? else { return Ok(Some(true)) };
         self.fitted.ahead_build = None;
         self.fitted.keep_ahead((key, made));
         Ok(Some(false))

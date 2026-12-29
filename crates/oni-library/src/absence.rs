@@ -16,7 +16,7 @@ pub enum Absence {
     Denied,
     /// No byte in it, as an interrupted copy leaves a file.
     Empty,
-    /// Any other refusal of the disk, its message kept.
+    /// Any other refusal of the disk, its cause in words.
     Unreadable(String),
 }
 
@@ -36,19 +36,24 @@ pub fn absence(computer: &Computer, path: &Path) -> Option<Absence> {
 /// What a refusal of `path` by the disk means: its volume away, gone from a disk that answers,
 /// denied, or another failure. Reads the disk: the volume's root.
 pub fn refusal(computer: &Computer, path: &str, refused: &std::io::Error) -> Absence {
+    known(computer, path, refused).unwrap_or_else(|| Absence::Unreadable(crate::refusal::cause(refused)))
+}
+
+/// `refusal`, `None` for a failure that needs its cause in words: a look at many paths shows none, and logs none.
+pub(crate) fn known(computer: &Computer, path: &str, refused: &std::io::Error) -> Option<Absence> {
     // Windows tells an unreachable server or share as `NotFound` (ERROR_BAD_NETPATH, BAD_NET_NAME):
     // only its root, a share's as a drive's, tells a disk away from a file gone.
     if let Some(root) = computer.volume_root(path) {
         crate::presence::looked(&root);
         if !Path::new(&root).is_dir() {
             let volume = paths::name(&root).trim_end_matches('/').to_string();
-            return Absence::Unplugged { volume: if volume.is_empty() { root } else { volume } };
+            return Some(Absence::Unplugged { volume: if volume.is_empty() { root } else { volume } });
         }
     }
     match refused.kind() {
-        ErrorKind::PermissionDenied => Absence::Denied,
-        ErrorKind::NotFound | ErrorKind::NotADirectory => Absence::Gone,
-        _ => Absence::Unreadable(refused.to_string()),
+        ErrorKind::PermissionDenied => Some(Absence::Denied),
+        ErrorKind::NotFound | ErrorKind::NotADirectory => Some(Absence::Gone),
+        _ => None,
     }
 }
 
@@ -98,6 +103,16 @@ mod tests {
         assert_eq!(absence(&c, Path::new(&on_t7)), unplugged, "the volume's root is gone: its disk is away");
         assert_eq!(c.volume_root(&home), None, "the home is on no volume that comes and goes");
         assert_eq!(Computer::none().volume_root(&on_t7), None, "no volumes folder, no volume");
+    }
+
+    #[test]
+    fn a_failure_of_the_disk_is_worded_only_where_it_is_told() {
+        let scratch = Scratch::new("absence-worded");
+        let (c, _) = machine(&scratch);
+        let failed = std::io::Error::from(ErrorKind::TimedOut);
+        assert_eq!(known(&c, &c.home, &failed), None);
+        // Twin: told, the same failure has its cause in words.
+        assert!(matches!(refusal(&c, &c.home, &failed), Absence::Unreadable(why) if !why.is_empty()));
     }
 
     #[test]

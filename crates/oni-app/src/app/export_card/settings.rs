@@ -133,7 +133,7 @@ impl Ctl {
     /// The profiles installed, walked off this thread at launch, as the field's task walks them.
     pub(in crate::app) fn list_profiles(&self) {
         let folder = self.export.borrow().profiles.clone();
-        std::thread::spawn(move || {
+        oni_settings::threads::run("profiles", move || {
             let list = OutputProfile::installed(&OutputProfile::roots(&folder), true);
             with_shell(move |c| {
                 c.export.borrow_mut().installed = list;

@@ -85,6 +85,9 @@ export component MainWindow inherits AppWindow {
     // A new screen gives the keyboard to its photos and takes the tooltip down, a key of the last one gone
     // with them: Slint tells a key removed or covered under a resting hand nothing.
     changed grid-shown => { keys.focus(); Tip.shown = false; Tips.close(); if (self.grid-shown) { Library.gallery-shown(); } }
+    // The trees' layout follows the mode, told from here: a column made with the new mode would see nothing change.
+    property <bool> gallery: App.gallery;
+    changed gallery => { Library.tree-moded(); }
     changed beside-photo => { keys.focus(); Tip.shown = false; Tips.close(); }
     // A help card goes with its mark: the pane, what Info stands on, the hidden panel sliding off.
     property <PanelTab> pane: PanelState.tab;

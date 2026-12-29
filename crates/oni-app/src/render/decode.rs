@@ -1,7 +1,7 @@
 //! Decoding a frame: the RAW engine, a linear scan, a plain file, RGB passes laid as one, and the reduced preview.
 
 use super::*;
-use oni_i18n::tr;
+use oni_i18n::{named, tr};
 
 /// The editor's RAWs decoded whole as they open (the Settings' choice); off, at LibRaw's half size.
 pub static FULL_DECODE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -199,14 +199,14 @@ pub(crate) fn composed(lead: &Path, passes: &oni_settings::frame::RgbPasses, dec
     // A pass gone is named, never left to a decoder that would only say it cannot read it.
     let missing = [&passes.red, &passes.green, &passes.blue].map(|n| !beside(n).exists());
     match missing {
-        [true, ..] => return Err(tr!("Its red pass “{pass}” is missing beside it.", pass = passes.red)),
-        [_, true, _] => return Err(tr!("Its green pass “{pass}” is missing beside it.", pass = passes.green)),
-        [.., true] => return Err(tr!("Its blue pass “{pass}” is missing beside it.", pass = passes.blue)),
+        [true, ..] => return Err(tr!("Its red pass “{pass}” is missing beside it.", pass = named(&passes.red))),
+        [_, true, _] => return Err(tr!("Its green pass “{pass}” is missing beside it.", pass = named(&passes.green))),
+        [.., true] => return Err(tr!("Its blue pass “{pass}” is missing beside it.", pass = named(&passes.blue))),
         _ => {}
     }
-    let green = decode(&beside(&passes.green)).map_err(|e| tr!("its green pass: {error}", error = e))?;
-    let red = decode(&beside(&passes.red)).map_err(|e| tr!("its red pass: {error}", error = e))?;
-    let blue = decode(&beside(&passes.blue)).map_err(|e| tr!("its blue pass: {error}", error = e))?;
+    let green = decode(&beside(&passes.green)).map_err(|why| tr!("its green pass: {error}", error = why))?;
+    let red = decode(&beside(&passes.red)).map_err(|why| tr!("its red pass: {error}", error = why))?;
+    let blue = decode(&beside(&passes.blue)).map_err(|why| tr!("its blue pass: {error}", error = why))?;
     let fits = passes.registration.unwrap_or_default();
     let (w, h) = (green.linear.width, green.linear.height);
     let r = laid(&red.linear, &fits.red, w, h, 0);

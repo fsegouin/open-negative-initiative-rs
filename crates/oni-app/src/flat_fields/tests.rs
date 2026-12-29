@@ -112,7 +112,7 @@ fn the_mask_source_is_known_by_its_name_then_its_content() {
     std::fs::write(&source, b"rewritten").unwrap();
     assert!(!is_mask_source(&support, &source));
     // A rename keeps the id; forgetting drops the entry and its file.
-    rename(&support, &entry.id, "Easel");
+    rename(&support, &entry.id, "Easel").unwrap();
     assert_eq!(entries(&support)[0], Entry { name: "Easel".into(), ..entry.clone() });
     forget(&support, &HashSet::from([entry.id.clone()]));
     assert!(entries(&support).is_empty() && read(&support, &entry.id).is_none());
@@ -320,4 +320,29 @@ fn a_mask_loaded_clears_what_a_write_cut_short_left() {
     // Twin: another mask stays.
     assert!(file(&support, "other").exists());
     let _ = std::fs::remove_dir_all(&support);
+}
+
+#[test]
+fn a_list_the_disk_will_not_read_is_never_written_over() {
+    let taken = |name: &str, refused: bool| {
+        let support = scratch(name);
+        let source = support.join("Rig.NEF");
+        std::fs::write(&source, b"rig bytes").unwrap();
+        std::fs::create_dir_all(folder(&support)).unwrap();
+        if refused {
+            // A folder standing there refuses the read as a disk does, then the list reads again.
+            std::fs::create_dir(index(&support)).unwrap();
+            assert!(entries(&support).is_empty());
+            std::fs::remove_dir(index(&support)).unwrap();
+        }
+        std::fs::write(index(&support), r#"[{"id":"abc","name":"Panel"}]"#).unwrap();
+        let loaded = load(&support, &source, |_| Some(ramp())).is_ok();
+        let renamed = rename(&support, "abc", "Easel").is_ok();
+        let names: Vec<String> = entries(&support).into_iter().map(|e| e.name).collect();
+        let _ = std::fs::remove_dir_all(&support);
+        (loaded, renamed, names)
+    };
+    assert_eq!(taken("flat-fields-refused", true), (false, false, vec!["Panel".to_string()]));
+    // Twin: a list that reads takes the mask and the name.
+    assert_eq!(taken("flat-fields-taken", false), (true, true, vec!["Easel".to_string(), "Rig".into()]));
 }

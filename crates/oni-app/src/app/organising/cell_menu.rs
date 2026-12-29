@@ -236,11 +236,14 @@ impl Ctl {
         let named = target.clone();
         let add = move |c: &Rc<Ctl>| {
             let mut joined = project::Joined::default();
-            c.regroup(tr("Add to Project"), |projects, reach| {
+            let kept = c.regroup(tr("Add to Project"), |projects, reach| {
                 joined = project::add_to(projects, reach, &scope, id);
                 joined.added > 0
             });
-            c.said_joined(&named, joined);
+            // A refusal is said already, and stays.
+            if kept || (joined.added == 0 && joined.already > 0) {
+                c.said_joined(&named, joined);
+            }
         };
         match asked {
             None => add(self),

@@ -18,7 +18,7 @@ impl Engine {
         self.read_custom(&bare);
         let request = Request { scale: 1.0, full_width: Some(negative.full_width), ..Request::default() };
         let inputs = inputs_of(&self.patches, &self.custom, &bare, negative.seed, Some(&negative.preview));
-        let image = self.pipeline.image(&mut self.graph, &negative.preview, &bare, &request, &inputs).map_err(|e| e.to_string())?;
+        let image = self.pipeline.image(&mut self.graph, &negative.preview, &bare, &request, &inputs).map_err(undrawn)?;
         let image = self.proof.laid(&mut self.graph, image, &bare)?;
         let e = image.extent();
         let per_full = f64::from(negative.size().0) / negative.full_width;
@@ -30,7 +30,7 @@ impl Engine {
                 cut = cut.lanczos(SHOWN / f64::from(r.w));
             }
             let shown = cut.extent();
-            let pixels = self.graph.render(&cut, shown, None).map_err(|e| e.to_string())?;
+            let pixels = self.graph.render(&cut, shown, None).map_err(undrawn)?;
             out.push(Linear { width: shown.w as usize, height: shown.h as usize, pixels });
         }
         Ok(out)

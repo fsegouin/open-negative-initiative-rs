@@ -27,7 +27,7 @@ impl Ctl {
         let engine = self.export_engine();
         let support = self.export.borrow().support.clone();
         let journal = crate::app::year::journal_in(&support);
-        self.export.borrow_mut().writer.spawn("export sheet", move || {
+        self.write_off("export sheet", move || {
             let engine = engine();
             let mut ledger = oni_export::file::Ledger::in_support(&support);
             let written = (|| {

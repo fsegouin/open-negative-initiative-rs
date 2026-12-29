@@ -23,7 +23,7 @@ impl Ctl {
             (s.roll_targets(true), single)
         };
         let gather = self.gathering(targets);
-        std::thread::spawn(move || {
+        oni_settings::threads::run("staging a roll", move || {
             let (paths, left) = gather();
             let prepared = paths.iter().any(|p| crate::app::organising::roll_card::prepared(p));
             with_shell(move |c| if prepared { c.unstage_roll() } else { c.staged_on(&paths, left, single) });
@@ -108,7 +108,7 @@ impl Ctl {
             r.refresh_previews();
             r.frame_paths()
         };
-        self.flight_left();
+        self.flight_left(crate::FlightRoute::IntoEditor);
         self.dng_roll_entered(&paths);
         self.save_draft();
         self.publish_menus();
@@ -188,7 +188,7 @@ impl Ctl {
             r.session
         };
         let reading = paths.to_vec();
-        std::thread::spawn(move || {
+        oni_settings::threads::run("roll captures", move || {
             let captures: Vec<Option<CaptureExposure>> = reading.iter().map(|p| CaptureExposure::read(Path::new(p))).collect();
             with_shell(move |c| {
                 {

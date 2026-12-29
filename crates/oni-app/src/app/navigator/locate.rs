@@ -78,7 +78,7 @@ impl Ctl {
             (s.nav.leads.checks, s.rereads.keeper().clone())
         };
         let (from, to) = (from.to_owned(), to.to_owned());
-        let _ = std::thread::Builder::new().name("locating".into()).spawn(move || {
+        oni_settings::threads::run("locating", move || {
             let under = from.clone();
             let rows = keeper.run(move |i| i.map(|i| i.under(&under))).flatten().unwrap_or_default();
             let rows: Vec<(String, String)> = rows.into_iter().map(|e| (e.path, e.fingerprint)).collect();
@@ -116,29 +116,33 @@ impl Ctl {
             .replace("{total}", &recognised.total.to_string())
             .replace("{place}", &place)
             .replace("{gone}", &gone);
-        self.follow_located(&from, &to, &recognised);
-        self.told(tr("Located"), &said);
+        if self.follow_located(&from, &to, &recognised) {
+            self.told(tr("Located"), &said);
+        }
     }
 
     /// What the sheet held, once a key went ahead.
     pub(in crate::app) fn locate_answered(self: &Rc<Self>, asked: Asked) {
         match asked {
-            Asked::Follow { from, to, recognised } => self.follow_located(&from, &to, &recognised),
+            Asked::Follow { from, to, recognised } => {
+                self.follow_located(&from, &to, &recognised);
+            }
             Asked::Forget(folder) => self.forget_confirmed(folder),
         }
     }
 
     /// A row whose place under `to` holds another file loses its row, so that file is stamped
     /// afresh and never wears another's print; then every record follows the folder but that photo's.
-    fn follow_located(self: &Rc<Self>, from: &str, to: &str, recognised: &Recognised) {
+    /// Whether the library and the projects are kept, a refusal being said here.
+    fn follow_located(self: &Rc<Self>, from: &str, to: &str, recognised: &Recognised) -> bool {
         let other = recognised.other.clone();
         self.index_write(move |index| other.iter().for_each(|path| drop(index.remove(path))));
-        self.follow_folder(from, to, &recognised.other);
+        self.follow_folder(from, to, &recognised.other)
     }
 
     /// A folder renamed in ONI or located: the navigator, the library, the opened folder, the rows,
     /// picks, folds and projects follow it, but a photo in `stay`, whose place there holds another file.
-    pub(in crate::app) fn follow_folder(self: &Rc<Self>, old: &str, new: &str, stay: &[String]) {
+    pub(in crate::app) fn follow_folder(self: &Rc<Self>, old: &str, new: &str, stay: &[String]) -> bool {
         self.scan_follows(old, new);
         let failure = {
             let mut s = self.state.borrow_mut();
@@ -160,13 +164,15 @@ impl Ctl {
             s.nav.leads.lead = None;
             failure
         };
+        let listed = failure.is_none();
         if let Some(message) = failure {
             self.told(tr("Something Went Wrong"), &message);
         }
         let kept = stay.iter().map(|p| Move { from: p.clone(), to: p.clone() });
         let moves: Vec<Move> = kept.chain([Move { from: old.to_owned(), to: new.to_owned() }]).collect();
-        self.followed_outside(&moves);
+        let kept = self.followed_outside(&moves);
         self.publish_navigator();
+        listed && kept
     }
 
     /// `Remove from Library…`: a folder gone from a disk that answers, once the sheet confirms;
@@ -200,7 +206,7 @@ impl Ctl {
     /// The folder looked at again off this thread first: only one still gone is forgotten.
     fn forget_confirmed(self: &Rc<Self>, folder: String) {
         let computer = self.state.borrow().nav.computer.clone();
-        let _ = std::thread::Builder::new().name("forgetting".into()).spawn(move || {
+        oni_settings::threads::run("forgetting", move || {
             let state = presence::of(&folder, &computer);
             with_shell(move |c| c.forget(&folder, state));
         });
@@ -228,7 +234,7 @@ impl Ctl {
                 prints.dedup();
                 (gone.into_iter().map(|e| e.path).collect::<Vec<String>>(), prints)
             });
-            (forgetting, forgotten.map_err(|e| Unforgotten::Refused(e.to_string())))
+            (forgetting, forgotten.map_err(|e| Unforgotten::Refused(oni_library::refusal::index_cause(&e))))
         };
         self.ask_keeper(forget, |c, (folder, forgotten)| c.forgotten(&folder, forgotten));
     }
@@ -239,7 +245,7 @@ impl Ctl {
         let (gone, prints) = match forgotten {
             Ok(forgotten) => forgotten,
             Err(Unforgotten::Unopened) => return self.told(tr("Remove from Library"), tr("The library index cannot be opened")),
-            Err(Unforgotten::Refused(e)) => return self.told(tr("Remove from Library"), &tr!("The library index could not be changed: {error}", error = e)),
+            Err(Unforgotten::Refused(why)) => return self.told(tr("Remove from Library"), &tr!("The library index could not be changed: {error}", error = why)),
         };
         let (kept, support, failure, opened) = {
             let mut guard = self.state.borrow_mut();
@@ -261,7 +267,7 @@ impl Ctl {
             self.told(tr("Something Went Wrong"), &message);
         }
         // The caches' own files alone, in the support and caches folders, off this thread.
-        let _ = std::thread::Builder::new().name("forgetting".into()).spawn(move || {
+        oni_settings::threads::run("forgetting", move || {
             for print in &prints {
                 crate::thumbnails::forget(&support, print);
             }
@@ -300,7 +306,7 @@ impl Ctl {
             self.publish_banner();
         }
         let Some((turn, opened, mounted, library, computer, identify)) = job else { return };
-        let _ = std::thread::Builder::new().name("leads".into()).spawn(move || {
+        oni_settings::threads::run("leads", move || {
             let lead = library.lead(&opened, &computer, &mounted, &identify);
             with_shell(move |c| c.lead_found(turn, lead));
         });

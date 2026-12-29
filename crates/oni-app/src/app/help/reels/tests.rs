@@ -260,3 +260,21 @@ fn a_film_on_screen_comes_without_holding_the_interface_and_off_screen_holds_not
     }
     assert_eq!(reel.shown, Some(still));
 }
+
+#[test]
+fn a_film_plays_on_the_decoders_the_system_grants_and_none_leaves_it_out() {
+    let start = |granted: usize| {
+        let begun = std::cell::Cell::new(0);
+        let _refusing = threads::refuse(move |name| name == "welcome film" && begun.replace(begun.get() + 1) >= granted);
+        let (gift, bytes, list) = FILMS[0];
+        Reel::start(Cut::read(gift, bytes, list, false).unwrap(), bytes)
+    };
+    let mut reel = start(1).expect("one decoder plays it");
+    let asked = Instant::now();
+    while reel.held(0.0).is_none() {
+        assert!(asked.elapsed() < Duration::from_secs(10), "its frame comes");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    // Twin: no decoder would ever give a frame of it.
+    assert!(start(0).is_none());
+}

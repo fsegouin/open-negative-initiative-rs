@@ -82,7 +82,7 @@ pub(crate) struct Platformed {
 
 thread_local! {
     static PLATFORM: Result<Platformed, String> = {
-        let gpu = oni_app::render::Device::open()?;
+        let gpu = oni_app::render::Device::open().map_err(|e| e.to_string())?;
         let renderer = FemtoVGWGPURenderer::new(gpu.instance, gpu.device, gpu.queue).map_err(|e| e.to_string())?;
         let window = Rc::new_cyclic(|me: &Weak<Offscreen>| Offscreen {
             window: Window::new(me.clone() as Weak<dyn WindowAdapter>),

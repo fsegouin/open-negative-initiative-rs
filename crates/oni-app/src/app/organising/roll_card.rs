@@ -93,7 +93,7 @@ impl Ctl {
             (key, s.store.mosaic_rule(), open, last)
         };
         let frames = frames.to_vec();
-        let _ = std::thread::Builder::new().name("reading a roll's frames".into()).spawn(move || {
+        oni_settings::threads::run("reading a roll's frames", move || {
             let settings = frames.iter().filter_map(|p| match &open {
                 Some((at, settings)) if at == p => Some(settings.clone()),
                 _ => {

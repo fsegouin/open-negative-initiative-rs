@@ -42,9 +42,11 @@ fn gated() -> (Arc<Disk>, mpsc::Sender<()>, mpsc::Receiver<f32>) {
     (disk, open, laid)
 }
 
-/// Waits until `writer` lays a write of a volume, the boot disk's for `None`.
+/// Waits until `writer` has taken a write of a volume, the boot disk's for `None`: counted under way, one not yet taken
+/// still gives way to a newer.
 fn laying(writer: &Writer, volume: Option<&str>) {
-    while !writer.under_way().iter().any(|s| s.volume.as_deref() == volume) {
+    let taken = |s: &Stall| s.volume.as_deref() == volume && s.originals.iter().any(|o| pending::taken(o));
+    while !writer.under_way().iter().any(taken) {
         std::thread::yield_now();
     }
 }
@@ -368,4 +370,6 @@ fn a_photo_moved_where_another_s_edits_are_kept_leaves_them_kept() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+mod panicked;
+mod refused;
 mod versions;

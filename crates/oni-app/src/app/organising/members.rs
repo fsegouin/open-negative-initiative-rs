@@ -116,7 +116,7 @@ impl Ctl {
         if unread.is_empty() {
             return;
         }
-        let _ = std::thread::Builder::new().name("member rolls".into()).spawn(move || {
+        oni_settings::threads::run("member rolls", move || {
             let read = unread.into_iter().map(|folder| {
                 let film = oni_library::folders::roll(&folder);
                 (folder, film)

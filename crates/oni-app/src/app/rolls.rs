@@ -177,7 +177,7 @@ impl Ctl {
         if picked.is_empty() {
             return;
         }
-        std::thread::spawn(move || {
+        oni_settings::threads::run("reset reach", move || {
             let reach = roll_membership::reset_reach(&picked, &library);
             with_shell(move |c| c.confirm_reset_to_default(reach));
         });
