@@ -91,6 +91,29 @@ pub(crate) fn a_scroll_with_shift_sizes_the_brush_and_leaves_the_photo_where_it_
     assert!(view().scale < zoomed.scale, "⌘ wins over Shift");
     assert_eq!(brush(), size);
 
+    // Space held, a drag pans and lays no correction; twin: let go, the same drag paints one.
+    let laid = || ctl.state.borrow().store().settings().corrections.len();
+    let (offset, middle) = (view().offset, (over.x, over.y));
+    common::space(rig, true);
+    common::drag(rig, w, middle, (0.0, -30.0));
+    assert!(view().offset != offset && laid() == 0 && c.get_space_held());
+    common::space(rig, false);
+    // Shift still down from sizing the brush: Space is the hand all the same.
+    let (offset, shift) = (view().offset, SharedString::from(Key::Shift));
+    rig.window.dispatch_event(WindowEvent::KeyPressed { text: shift.clone() });
+    common::space(rig, true);
+    assert!(c.get_space_held(), "Shift and Space");
+    common::drag(rig, w, middle, (0.0, 30.0));
+    assert!(view().offset != offset && laid() == 0);
+    common::space(rig, false);
+    rig.window.dispatch_event(WindowEvent::KeyReleased { text: shift });
+    let offset = view().offset;
+    common::drag(rig, w, middle, (0.0, -30.0));
+    assert_eq!((view().offset, laid()), (offset, 1), "twin: without Space the brush paints");
+    ctl.act(Act::Undo);
+    rig.settle();
+    assert_eq!(laid(), 0);
+
     // A stroke under way keeps the size it began with, the photo still.
     let (at, still) = ((c.get_picture_x() + c.get_picture_width() / 2.0, c.get_picture_y() + c.get_picture_height() / 2.0), view());
     c.invoke_paint_start(at.0, at.1);

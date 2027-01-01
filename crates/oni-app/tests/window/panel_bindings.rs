@@ -101,7 +101,22 @@ pub(crate) fn the_panels_switches_follow_their_owner_and_its_blocks_reset() {
     // photo its own way; the window taller, so the keys under them stay in sight.
     rig.window.set_size(slint::PhysicalSize::new(1280, 1100));
     rig.settle();
-    press(rig, w, Role::Button, "Rotate");
+    let upright = settings().geometry.quarter_turns;
+    let turned = || (settings().geometry.quarter_turns - upright).rem_euclid(4);
+    press(rig, w, Role::Button, "Anticlockwise");
+    rig.settle();
+    assert_eq!(turned(), 1, "a quarter anticlockwise, as quarter turns count");
+    ctl.act(oni_app::Act::Undo);
+    rig.settle();
+    assert_eq!(turned(), 0, "the undo takes the turn back");
+    // Twin: the other key turns the other way, and brings an anticlockwise turn back upright.
+    press(rig, w, Role::Button, "Clockwise");
+    rig.settle();
+    assert_eq!(turned(), 3, "a quarter clockwise");
+    press(rig, w, Role::Button, "Anticlockwise");
+    rig.settle();
+    assert_eq!(turned(), 0, "each key undoes the other");
+    press(rig, w, Role::Button, "Clockwise");
     press(rig, w, Role::Button, "Mirror Vertically");
     rig.settle();
     let g = settings().geometry;

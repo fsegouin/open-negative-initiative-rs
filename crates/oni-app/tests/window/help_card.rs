@@ -162,7 +162,7 @@ pub(crate) fn a_help_card_closes_by_hand_and_goes_with_its_mark() {
     // hears the next presses; twin: with the hand on the mark, the card stands.
     let doubles = std::rc::Rc::new(std::cell::Cell::new(0));
     let heard = doubles.clone();
-    w.global::<Canvas>().on_double_clicked(move || heard.set(heard.get() + 1));
+    w.global::<Canvas>().on_double_clicked(move |_, _| heard.set(heard.get() + 1));
     let spot = lighting_card(rig, w).middle();
     assert!(!tip.get_open().is_empty(), "the hand on its mark, the card stands");
     rig.window.dispatch_event(slint::platform::WindowEvent::PointerMoved { position: slint::LogicalPosition::new(spot.0, spot.1) });

@@ -51,7 +51,7 @@ pub(super) fn crop(ctl: &Rc<Ctl>, done: impl FnOnce(String) + 'static) {
             }
             2 => {
                 note("1:1");
-                f.invoke_act(crate::Act::Rotate);
+                f.invoke_act(crate::Act::RotateClockwise);
             }
             3 => {
                 note("rotated");

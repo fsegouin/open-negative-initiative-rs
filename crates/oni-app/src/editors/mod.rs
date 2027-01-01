@@ -195,9 +195,11 @@ impl Gestures {
         }
     }
 
-    /// The trailing hand-off fired: the latest value the hand left.
+    /// The trailing timer fired: the latest value the hand left, unless a move handed it since.
     pub fn trailed(&mut self, store: &mut EditorStore, now: Instant) -> Then {
-        self.hand.trailed(now);
+        if !self.hand.trailed(now) {
+            return Then::Nothing;
+        }
         match self.live.clone() {
             Some(edit) if self.held.is_some() => {
                 self.write(store, &edit);

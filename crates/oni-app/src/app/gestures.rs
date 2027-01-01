@@ -65,6 +65,7 @@ impl Ctl {
     pub(super) fn landed_with(self: &Rc<Self>, touched: &[String], reread: Option<library::Reread>) {
         self.closed_if_trashed();
         self.publish(false);
+        self.turn_touched_tiles(touched);
         match reread {
             Some(reread) => self.reread_landed(touched, reread),
             None => self.reread(touched),

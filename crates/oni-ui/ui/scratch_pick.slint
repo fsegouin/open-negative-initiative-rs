@@ -17,6 +17,8 @@ export component ScratchPick inherits Rectangle {
         property <length> from-x;
         property <length> from-y;
         property <bool> panned;
+        // Space held gives the canvas the press.
+        enabled: !Canvas.space-held || self.pressed;
         property <bool> over: self.mouse-x >= Canvas.picture-x && self.mouse-x <= Canvas.picture-x + Canvas.picture-width
             && self.mouse-y >= Canvas.picture-y && self.mouse-y <= Canvas.picture-y + Canvas.picture-height;
         mouse-cursor: self.panned && self.pressed ? MouseCursor.grabbing : self.over ? MouseCursor.crosshair : MouseCursor.default;

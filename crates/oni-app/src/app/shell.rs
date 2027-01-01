@@ -2,6 +2,7 @@
 
 use super::*;
 
+mod ending;
 mod launch_sheets;
 mod migrating;
 
@@ -54,9 +55,10 @@ impl Shell {
         laps.lap("the canvas's device");
         let index_path = LibraryIndex::default_path(&options.caches);
         let painter: Painter = Arc::default();
+        let tile_files = thumbnails::Files::default();
         let previews: Arc<Mutex<Previews>> = Arc::default();
         let hands: Arc<AtomicUsize> = Arc::default();
-        paint(painter.clone(), engine.clone(), previews.clone(), hands.clone(), options.support.clone(), options.screen);
+        paint(painter.clone(), engine.clone(), previews.clone(), hands.clone(), (options.support.clone(), tile_files.clone()), options.screen);
         let disk = read_disk(options.support.clone(), options.screen);
         laps.lap("the painter and the disk's state");
         let keep = Preferences::load(&options.support).bool(preferences::KEEP_ZOOM).unwrap_or(false);
@@ -97,6 +99,7 @@ impl Shell {
             opening: None,
             filter: Default::default(),
             painter,
+            tile_files,
             disk,
             asked: HashSet::new(),
             painted: (0, 0),
@@ -124,6 +127,7 @@ impl Shell {
             layout: Layout::new(&[], 6, 0.0, Metrics::GALLERY),
             visible: 0..0,
             thumbs: Memory::new(thumbnails::MEMORY_LIMIT),
+            framings: HashMap::new(),
             previews,
             hands,
             slides: Field::ALL.iter().map(|_| Slide::default()).collect(),
@@ -355,36 +359,6 @@ impl Ctl {
     /// Whether a render is asked or under way, read by the checks.
     pub fn rendering(&self) -> bool {
         self.worker.busy()
-    }
-
-    /// The open frame's settings as the process ends, never waiting on a gesture: the close, whatever asked it, waited for
-    /// every write and gesture whose disk answers, or the hand let those of a silent disk go.
-    pub fn last_writes(self: &Rc<Self>) -> Option<String> {
-        let _flow = oni_settings::waits::flow("quit");
-        // A gesture's landing handed back after the loop ended is laid, its step recorded.
-        gestures::lay_due(self);
-        // An export's frame under way lands whole, ledger included; the sweep stops within one file.
-        self.export.borrow_mut().writer.ended_whole();
-        migrating::stop_migration();
-        self.scan_ended_whole();
-        // The journal's thread writes what it was handed before the process ends.
-        let _ = year::journal_in(&self.state.borrow().support).read();
-        let failure = self.flush_landed();
-        // The rows handed to the index land too, but a read stuck on a disk that does not answer.
-        let rereads = self.state.borrow().rereads.clone();
-        rereads.drain(super::opening::UNANSWERED);
-        failure
-    }
-
-    /// The open frame's settings posted, and every write posted landed or refused but on a disk that does not answer; the
-    /// open frame's refusal, if any.
-    fn flush_landed(&self) -> Option<String> {
-        let failure = self.state.borrow_mut().store.flush();
-        let writer = self.state.borrow().store.writer().cloned();
-        if let Some(writer) = writer {
-            writer.drain(super::opening::UNANSWERED);
-        }
-        failure.or_else(|| self.state.borrow_mut().store.take_heard().refused)
     }
 }
 

@@ -1,7 +1,7 @@
 //! A hair's repair on the decoded scan, over the repairs made before it: measured along its curve, then cut to its parts
 //! as a scratch's is.
 
-use oni_measure::hair::repair::{OVER, Repair, Unfit, Window, repaired};
+use oni_measure::hair::repair::{Lit, OVER, Window, repaired};
 use oni_measure::hair::{At, curve};
 use oni_settings::cg::Point;
 use oni_settings::frame::Scratch;
@@ -15,8 +15,8 @@ pub fn pixel(at: &Point, size: (f64, f64)) -> At {
     (at.x * size.0 - 0.5, at.y * size.1 - 0.5)
 }
 
-/// `hair` measured on `pixels`, its `window` of a scan of `size`, or why the line there cannot be given its light back.
-pub fn measured(hair: &Scratch, size: (f64, f64), window: [u32; 4], pixels: &[[f32; 4]]) -> Result<Repair, Unfit> {
+/// `hair` measured on `pixels`, its `window` of a scan of `size`: the light its repair lays there, none where no hair shows.
+pub fn measured(hair: &Scratch, size: (f64, f64), window: [u32; 4], pixels: &[[f32; 4]]) -> Lit {
     let points: Vec<At> = hair.path.iter().map(|p| pixel(p, size)).collect();
     let mut path = curve::through(&points);
     let on_scan = |p: &At| p.0 > -0.5 && p.1 > -0.5 && p.0 < size.0 - 0.5 && p.1 < size.1 - 0.5;

@@ -206,7 +206,7 @@ fn an_export_repairs_a_scratch_whose_patches_were_never_made_and_fails_on_one_it
 }
 
 #[test]
-fn an_export_fails_as_a_hair_on_one_it_cannot_repair() {
+fn an_export_fails_as_a_hair_on_one_off_the_scan() {
     let root = std::env::temp_dir().join(format!("oni-export-hair-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let Some(engine) = engine(&root) else {
@@ -214,11 +214,14 @@ fn an_export_fails_as_a_hair_on_one_it_cannot_repair() {
         return;
     };
     let (decoded, mut s) = scratched([0.5; 3]);
-    // Nine pixels of the scan: too short to be measured.
     let short = vec![Point { x: 0.5, y: 0.5 }, Point { x: 0.51, y: 0.5 }];
-    s.scratches = vec![oni_settings::frame::Scratch::hair(short.clone())];
+    // As a damaged sidecar lays it.
+    s.scratches = vec![oni_settings::frame::Scratch::hair(vec![Point { x: 0.5, y: 0.5 }, Point { x: 1.51, y: 0.5 }])];
     assert!(matches!(render_full_beside(&engine, decoded, &s), Err(Failure::Hair)), "told as a hair");
-    // Twin: a scratch that cannot be measured there is told as one.
+    // Twins: nine pixels on the scan are repaired, and a scratch that cannot be measured there is told as one.
+    let (decoded, _) = scratched([0.5; 3]);
+    s.scratches = vec![oni_settings::frame::Scratch::hair(short.clone())];
+    assert!(render_full_beside(&engine, decoded, &s).is_ok());
     let (decoded, _) = scratched([0.5; 3]);
     s.scratches = vec![oni_settings::frame::Scratch::new(short, [0.01; 3])];
     assert!(matches!(render_full_beside(&engine, decoded, &s), Err(Failure::Scratch)), "told as a scratch");

@@ -9,6 +9,9 @@ export component CanvasKeys inherits KeyScope {
     in property <string> told;
     // Where its keys are told: below the picture where the canvas's top holds keys of its own.
     in property <bool> told-below;
+    // Whether Space takes the picture in the hand here.
+    in property <bool> pans;
+    callback handed();
     radius: CardStyle.radius;
     accessible-role: image;
     accessible-label: root.label;
@@ -16,6 +19,10 @@ export component CanvasKeys inherits KeyScope {
     accessible-action-default => { Canvas.keyed("\n", false, false); }
     // ⌘ or Control held goes on to the menus; any key Rust leaves goes on to the photos.
     key-pressed(event) => {
+        if (root.pans && event.text == " " && !event.modifiers.control && !event.modifiers.meta && !event.modifiers.shift && !event.modifiers.alt) {
+            root.handed();
+            return accept;
+        }
         if (event.modifiers.control || event.modifiers.meta || !Canvas.keyed(event.text, event.modifiers.shift, event.modifiers.alt)) {
             return reject;
         }

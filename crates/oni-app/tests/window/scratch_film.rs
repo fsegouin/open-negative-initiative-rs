@@ -74,6 +74,19 @@ pub(crate) fn a_black_and_white_roll_with_no_base_picks_its_clear_film_in_the_to
     // Escape lets the armed pick go and stays in the tool.
     key();
     assert!(t.get_film_armed());
+    // Space held, the photo is in the hand over the pick, which stays armed; the plain click further down picks.
+    (0..3).for_each(|_| ctl.act(Act::Larger));
+    rig.settle();
+    let offset = || ctl.state.borrow().viewport().offset;
+    let still = offset();
+    common::space(rig, true);
+    common::drag(rig, w, (corner.0 + c.get_width() / 2.0, corner.1 + c.get_height() / 2.0), (-40.0, 30.0));
+    assert!(offset() != still && c.get_space_held() && !c.get_loupe_shown(), "the drag pans, its loupe away");
+    common::space(rig, false);
+    rig.settle();
+    assert!(t.get_film_armed() && !t.get_film_picked() && saved() == before, "nothing picked under Space");
+    ctl.act(Act::Fit);
+    rig.settle();
     rig.key("\u{1b}");
     assert!(!t.get_film_armed() && tool() && saved() == before);
 

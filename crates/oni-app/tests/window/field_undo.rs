@@ -14,6 +14,9 @@ pub(crate) fn undo_in_a_field_steps_its_typing_and_leaves_the_photos_history() {
     common::plain_tiff(&folder.join("B.tif"), 96, 64, 0.6);
     // A roll prepared: its column holds the card's fields, a roll never prepared its film step alone.
     common::prepared(&["A.tif", "B.tif"].map(|n| folder.join(n)));
+    // A date of its own, its month never the digit typed: an undated roll shows today's.
+    let june = oni_settings::Film { shot_date: oni_library::info::made(2026, 6, 15), ..oni_settings::Film::new("Scans") };
+    oni_library::folders::set_roll(Some(&june), &folder.to_string_lossy()).unwrap();
     let Some(app) = common::launch(root).show() else { return };
     let common::App { rig, shell, .. } = &app;
     let w = &shell.window;
@@ -28,6 +31,7 @@ pub(crate) fn undo_in_a_field_steps_its_typing_and_leaves_the_photos_history() {
     rig.key("2");
     assert_eq!(medal(), 2, "the key labels the selection");
     let before = fields();
+    assert_eq!(before[0], "6", "the roll's month");
     for _ in 0..80 {
         if !w.get_keys_held() {
             break;

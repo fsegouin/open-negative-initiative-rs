@@ -1,6 +1,6 @@
 //! A hair's amount along its path: fitted piece by piece, then its pieces joined as strongly as the grain asks.
 
-use super::{BESIDE, FADE, FLANK, Near, PIECE, REACH};
+use super::{BESIDE, FLANK, Near, PIECE, REACH};
 use crate::scratch::{MEDIAN_SHARE, solved};
 
 /// How a hair is let vary, as a share of its own amount: from a piece to the next, and about the path's own where it has
@@ -13,10 +13,11 @@ pub fn median(v: &mut [f64]) -> f64 {
     if odd { *one } else { (*one + below.iter().copied().fold(f64::MIN, f64::max)) / 2.0 }
 }
 
-/// The hair's width across it, a normal curve's: the one nearest what all its pixels hold over the film.
-pub fn width(over: &[f64], near: &[Near]) -> Option<f64> {
-    let pixels: Vec<(f64, f64)> = near.iter().zip(over).filter(|(p, _)| p.off.abs() <= FLANK.1).map(|(p, v)| (p.off, *v)).collect();
-    let left = |sigma: f64| {
+/// The width of the hair across its path where `on` holds, a normal curve's, and what it takes at its middle: the ones nearest
+/// what all its pixels hold over the film.
+pub fn width(over: &[f64], near: &[Near], on: impl Fn(f64) -> bool) -> Option<(f64, f64)> {
+    let pixels: Vec<(f64, f64)> = near.iter().zip(over).filter(|(p, _)| p.off.abs() <= FLANK.1 && on(p.along)).map(|(p, v)| (p.off, *v)).collect();
+    let fitted = |sigma: f64| {
         let (mut cc, mut c1, mut cv, mut v1) = (0.0, 0.0, 0.0, 0.0);
         for (off, v) in &pixels {
             let c = (-off * off / 2.0 / (sigma * sigma)).exp();
@@ -24,9 +25,10 @@ pub fn width(over: &[f64], near: &[Near]) -> Option<f64> {
         }
         let (n, whole) = (pixels.len() as f64, cc * pixels.len() as f64 - c1 * c1);
         let (amount, ground) = ((n * cv - c1 * v1) / whole, (cc * v1 - c1 * cv) / whole);
-        -(amount * cv + ground * v1)
+        (-(amount * cv + ground * v1), amount)
     };
-    (!pixels.is_empty()).then(|| (0..=88).map(|i| 0.6 + 0.05 * f64::from(i)).min_by(|a, b| left(*a).total_cmp(&left(*b))).expect("eighty-nine widths"))
+    let widths = (0..=88).map(|i| 0.6 + 0.05 * f64::from(i)).map(|sigma| (sigma, fitted(sigma)));
+    (!pixels.is_empty()).then(|| widths.min_by(|(_, a), (_, b)| a.0.total_cmp(&b.0)).map(|(sigma, (_, amount))| (sigma, amount)).expect("eighty-nine widths"))
 }
 
 /// The hair's curve at `off` from its middle, then what a small error of its place and of its width adds.
@@ -56,6 +58,11 @@ impl<'a> Pieces<'a> {
         Pieces { near, sigma, middles, of }
     }
 
+    /// The piece a place along the path lies in, the nearest past either end.
+    pub fn of_place(&self, along: f64) -> usize {
+        ((along - self.middles[0]) / PIECE as f64).round().clamp(0.0, self.middles.len() as f64 - 1.0) as usize
+    }
+
     /// Each piece fitted on `over` as a hair `beside` the path would be: its amount, its place and its width, the last two
     /// told only as far as a piece can tell them.
     pub fn fitted(&self, over: &[f64], beside: f64) -> Vec<[f64; 3]> {
@@ -80,8 +87,8 @@ impl<'a> Pieces<'a> {
         self.of.iter().map(fit).collect()
     }
 
-    /// The hair's amount, place and width at each piece, in the noise the film's own grain gives a fit beside it; the
-    /// stretches `through` marks as blocked apart, none of their dark reaching their neighbours.
+    /// The hair's amount, place and width at each piece, in the noise the film's own grain gives a fit beside it; a piece
+    /// `through` tells from too dense a one takes its neighbours', and none of its dark reaches theirs.
     pub fn amounts(&self, over: &[f64], through: &[bool]) -> [Vec<f64>; 3] {
         let fits = self.fitted(over, 0.0);
         let sides: Vec<[f64; 3]> = [-BESIDE, BESIDE].iter().flat_map(|beside| self.fitted(over, *beside)).collect();
@@ -104,6 +111,12 @@ impl<'a> Pieces<'a> {
                 run.iter().zip(joined).for_each(|(&i, v)| out[q][i] = v);
             }
         }
+        for i in (0..fits.len()).filter(|&i| !through[i]) {
+            let (before, after) = (clear.iter().rev().find(|&&k| k < i), clear.iter().find(|&&k| k > i));
+            let (Some(&a), Some(&b)) = (before.or(after), after.or(before)) else { continue };
+            let t = if a == b { 0.0 } else { (i - a) as f64 / (b - a) as f64 };
+            out.iter_mut().for_each(|q| q[i] = q[a] + (q[b] - q[a]) * t);
+        }
         // Nothing is told of the place or the width of a hair whose amount went to none.
         for i in 0..fits.len() {
             if out[0][i] == 0.0 {
@@ -124,13 +137,6 @@ impl<'a> Pieces<'a> {
     pub fn at(&self, amounts: &[Vec<f64>; 3], p: &Near) -> f64 {
         let (a, b, t) = self.between(p.along);
         amounts.iter().zip(curve(p.off, self.sigma)).map(|(q, c)| (q[a] + (q[b] - q[a]) * t) * c).sum()
-    }
-
-    /// The share of its repair a place takes: none on a blocked stretch, all of it `FADE` pixels from one.
-    pub fn clear(&self, through: &[bool], along: f64) -> f64 {
-        let half = PIECE as f64 / 2.0;
-        let off = |(middle, _): (&f64, &bool)| ((along - middle).abs() - half).max(0.0) / FADE;
-        self.middles.iter().zip(through).filter(|(_, through)| !**through).map(off).fold(1.0, f64::min)
     }
 }
 

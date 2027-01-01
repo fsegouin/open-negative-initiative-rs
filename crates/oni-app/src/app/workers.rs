@@ -79,7 +79,7 @@ fn tile_on<T>(engine: &mut Option<Shared>, make: impl FnOnce() -> Shared, draw: 
 
 /// The renderer's thread for thumbnails: an edit's redraw first, then the pass's next photo, each
 /// waiting while a hand holds a control, so a drag never shares the GPU with the gallery.
-pub(super) fn paint(painter: Painter, editor: Shared, previews: Arc<Mutex<Previews>>, hands: Arc<AtomicUsize>, support: PathBuf, screen: Screen) {
+pub(super) fn paint(painter: Painter, editor: Shared, previews: Arc<Mutex<Previews>>, hands: Arc<AtomicUsize>, (support, files): (PathBuf, thumbnails::Files), screen: Screen) {
     use crate::ticket::Asked;
     enum Next {
         Redraw(String, Option<String>),
@@ -113,6 +113,7 @@ pub(super) fn paint(painter: Painter, editor: Shared, previews: Arc<Mutex<Previe
                         if let Some((g, queue)) = current.as_mut()
                             && let Some((path, fingerprint)) = queue.pop_front()
                         {
+                            paint.drawing = Some(path.clone());
                             break Next::Fill(g.clone(), path, fingerprint);
                         }
                         if kept {
@@ -166,12 +167,14 @@ pub(super) fn paint(painter: Painter, editor: Shared, previews: Arc<Mutex<Previe
                 seed = seed.wrapping_add(1);
                 kept = true;
                 let drawn = tile_on(&mut engine, || own_engine(&editor), |engine| {
-                    let (jpeg, srgb) = drawn(engine, &previews, &path, screen, seed, (support.as_path(), fingerprint.as_str()))?;
+                    let (jpeg, tiled) = drawn(engine, &previews, &path, screen, seed, (support.as_path(), fingerprint.as_str()))?;
                     if let Some(jpeg) = jpeg {
-                        thumbnails::persist(&support, &fingerprint, &jpeg).map_err(|e| oni_library::refusal::cause(&e))?;
+                        files.persist(&support, &fingerprint, &jpeg).map_err(|e| oni_library::refusal::cause(&e))?;
                     }
-                    Ok(srgb)
+                    Ok(tiled)
                 });
+                // Its file is written: a redraw under way when this one lands is a later one.
+                painter.0.lock().expect("painter").drawing = None;
                 let name = stem(&path);
                 with_shell(move |c| c.thumb_landed(pass, fingerprint, drawn, name));
             }
@@ -204,8 +207,11 @@ fn developed(engine: &Shared, previews: &Arc<Mutex<Previews>>, path: &str, setti
     Ok((linear, started.elapsed()))
 }
 
-/// A tile's JPEG to keep, none when its file is kept as it stands, and its RGBA pixels.
-type Drawn = (Option<Vec<u8>>, (Vec<u8>, usize, usize));
+/// A tile's RGBA pixels and the framing they show the photo in.
+pub(super) type Tiled = ((Vec<u8>, usize, usize), Geometry);
+
+/// A tile's JPEG to keep, none when its file is kept as it stands, and its pixels.
+type Drawn = (Option<Vec<u8>>, Tiled);
 
 /// The photo's own sidecar through the per-pixel pipeline at `SIDE`, as an sRGB JPEG saying what it depicts, and its tile
 /// read back from it; nothing drawn when the file `key` names already depicts the photo as it reads, that file's tile read.
@@ -216,14 +222,14 @@ pub(super) fn drawn(engine: &Shared, previews: &Arc<Mutex<Previews>>, path: &str
     if thumbnails::depicted(support, key).is_some_and(|held| thumbnails::current(&held, &settings))
         && let Some(tile) = thumbnails::load(support, key, screen)
     {
-        return Ok((None, tile));
+        return Ok((None, (tile, settings.geometry)));
     }
     let made = |jpeg: Vec<u8>, depicts: String, pipeline: Duration| -> Result<Drawn, String> {
         let jpeg = thumbnails::stamped(&jpeg, &depicts);
         let tile = thumbnails::decoded(&jpeg, screen).ok_or(tr("the thumbnail cannot be read back"))?;
         thumbnails::DRAWN.fetch_add(1, Ordering::Relaxed);
         timing::render(Kind::Thumbnail, &crate::anonymity::token(path), pipeline, asked.elapsed());
-        Ok((Some(jpeg), tile))
+        Ok((Some(jpeg), (tile, settings.geometry)))
     };
     // The scan as the file holds it until the frame is converted.
     if !crate::scans::is_converted(&settings)

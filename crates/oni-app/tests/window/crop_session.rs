@@ -95,7 +95,7 @@ pub(crate) fn escape_or_cancel_puts_back_what_a_tool_changed_and_done_keeps_it()
     // Escape: the ratio and the turn made in the crop are put back, and the crop is left.
     crop(rig);
     framing.invoke_ratio_picked(3);
-    framing.invoke_act(oni_app::Act::Rotate);
+    framing.invoke_act(oni_app::Act::RotateClockwise);
     rig.settle();
     let worked = geometry();
     assert_ne!(worked, entry);
@@ -122,7 +122,7 @@ pub(crate) fn escape_or_cancel_puts_back_what_a_tool_changed_and_done_keeps_it()
     assert_ne!(geometry(), found, "twin: DONE keeps the mirror");
     let kept = geometry();
     crop(rig);
-    framing.invoke_act(oni_app::Act::Rotate);
+    framing.invoke_act(oni_app::Act::RotateClockwise);
     rig.settle();
     rig.key("\r");
     assert_eq!(panel.get_tab(), PanelTab::Color, "Return leaves the crop");

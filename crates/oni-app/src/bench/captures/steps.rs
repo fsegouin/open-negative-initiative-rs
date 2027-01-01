@@ -243,7 +243,8 @@ fn act(name: &str) -> Option<crate::Act> {
         "cycle-filter" => A::CycleFilter,
         "hide-library" => A::HideLibrary,
         "show-presets" => A::ShowPresets,
-        "rotate" => A::Rotate,
+        "rotate-anticlockwise" => A::RotateAnticlockwise,
+        "rotate-clockwise" => A::RotateClockwise,
         _ => return None,
     })
 }

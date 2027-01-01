@@ -96,16 +96,21 @@ impl Hand {
                 }
             }
             _ => {
+                // This value settles the hand-off scheduled: its timer, run late, would write again at once.
+                self.trailing = false;
                 self.handed_at = Some(now);
                 Offer::Now
             }
         }
     }
 
-    /// The trailing hand-off fired: it counts as a hand-off.
-    pub fn trailed(&mut self, now: Instant) {
-        self.trailing = false;
-        self.handed_at = Some(now);
+    /// The trailing timer fired: whether its hand-off is still owed, which then counts as one.
+    pub fn trailed(&mut self, now: Instant) -> bool {
+        let owed = std::mem::take(&mut self.trailing);
+        if owed {
+            self.handed_at = Some(now);
+        }
+        owed
     }
 
     /// The release hands the last value itself and drops the pending hand-off, whose timer never fires.
@@ -169,6 +174,38 @@ mod tests {
         let mut spaced = Hand::default();
         let deferred = (0..5).filter(|k| spaced.offer(t0 + *k * HAND_INTERVAL) != Offer::Now).count();
         assert_eq!(deferred, 0);
+    }
+
+    #[test]
+    fn a_trailing_timer_run_after_a_move_hands_nothing_twice() {
+        let t0 = Instant::now();
+        let mut hand = Hand::default();
+        let (mut due, mut handed, mut fired) = (None, Vec::new(), 0);
+        // A move a millisecond, each read before the timers, as a busy window does.
+        for k in 0..60 {
+            let now = t0 + Duration::from_millis(k);
+            match hand.offer(now) {
+                Offer::Now => handed.push(now),
+                Offer::After(delay) => due = Some(now + delay),
+                Offer::Wait => {}
+            }
+            if due.is_some_and(|d| now >= d) {
+                due = None;
+                fired += 1;
+                if hand.trailed(now) {
+                    handed.push(now);
+                }
+            }
+        }
+        let paced = |at: &[Instant]| at.windows(2).all(|w| w[1] - w[0] >= HAND_INTERVAL);
+        assert!(handed.len() >= 6 && paced(&handed), "{} hand-offs, one an interval at most", handed.len());
+        // Twin: every timer fired taken as a hand-off passes what sixty milliseconds hold.
+        assert!(fired > 0 && handed.len() + fired > 8, "{} hand-offs and {fired} timers", handed.len());
+        // A hand that stops leaves its last value to the timer, which hands it.
+        let rest = t0 + Duration::from_secs(1);
+        assert_eq!(hand.offer(rest), Offer::Now);
+        assert!(matches!(hand.offer(rest + HAND_INTERVAL / 3), Offer::After(_)));
+        assert!(hand.trailed(rest + HAND_INTERVAL));
     }
 }
 

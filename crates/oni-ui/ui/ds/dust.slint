@@ -1,0 +1,54 @@
+// De-dust's marks: the dust a patch covers, a correction's ring and number, and the veil of Auto De-dust's reading.
+import { Colour, CropStyle, Space } from "theme.slint";
+import { Badge } from "badge.slint";
+import { TextRole } from "base.slint";
+import { RingTone, Ring } from "marks.slint";
+
+// A De-dust reminder: the dust a patch covers, as the frame shows it unpatched.
+export component DustOriginal inherits Rectangle {
+    in property <image> source;
+    width: CropStyle.dust-original;
+    height: CropStyle.dust-original;
+    border-radius: CropStyle.well-radius;
+    background: Colour.contrast-edge;
+    clip: true;
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: root.source;
+        image-fit: cover;
+    }
+}
+
+// A correction on the canvas, over the box its stroke spans: `Circle()`'s ring at the box's shorter
+// side and, off the box's top-right corner, its number.
+export component CorrectionMark inherits Rectangle {
+    in property <int> number;
+    Ring {
+        tone: RingTone.sharpen;
+        centre-x: parent.width / 2;
+        centre-y: parent.height / 2;
+        diameter: min(parent.width, parent.height);
+    }
+    // Half an `xxs` clear of the ring, as Swift's alignment guides set it.
+    if root.number > 0: Badge {
+        x: parent.width + Space.xxs / 2;
+        y: -self.height - Space.xxs / 2;
+        text: root.number;
+        role: TextRole.label;
+    }
+}
+
+// Auto De-dust's reading over the picture: the veil the kernel writes where the reading does not reach.
+export component DustVeil inherits Rectangle {
+    in property <image> source;
+    // `Picture.revision`: a notch rewrites the texture behind `source`, which changes no property.
+    in property <int> revision;
+    Image {
+        width: parent.width;
+        height: parent.height;
+        source: root.source;
+        image-fit: root.revision < 0 ? ImageFit.contain : ImageFit.fill;
+        image-rendering: pixelated;
+    }
+}

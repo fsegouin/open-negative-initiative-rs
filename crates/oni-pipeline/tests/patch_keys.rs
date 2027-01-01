@@ -32,3 +32,18 @@ fn a_patch_is_named_after_the_scratches_repaired_under_it() {
     let turned = with(vec![b.clone(), a.clone()]);
     assert!(key(&turned, &a_part) != key(&both, &a_part) && key(&turned, &b_part) != key(&both, &b_part));
 }
+
+#[test]
+fn a_hairs_patches_and_those_cut_over_it_are_named_after_what_repairs_hairs() {
+    let speck = Correction { id: Id::new(), stroke: vec![Point::new(0.5, 0.5)], radius: 6.0, gesture: None };
+    let hair = Scratch { hair: true, ..scratch(0.3) };
+    let named = |one: &Scratch| {
+        let s = PipelineSettings { scratches: vec![one.clone()], ..PipelineSettings::rest(ConversionMode::Negative, true) };
+        [PatchKey::of(&s, &one.parts().next().unwrap()), PatchKey::of(&s, &speck)]
+    };
+    let bare = Reading::of(&PipelineSettings::rest(ConversionMode::Negative, true)).stamp();
+    let (own, over) = (named(&hair), named(&Scratch { hair: false, ..hair.clone() }));
+    assert!(own[0].reading != bare && own[1].reading != over[1].reading);
+    // Twin: a scratch's own part keeps the reading alone, as hairs' repair has no say in it.
+    assert_eq!(over[0].reading, bare);
+}

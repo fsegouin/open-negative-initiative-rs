@@ -45,6 +45,8 @@ pub(in crate::app) struct Frame {
     pub walk: Option<i32>,
     /// The states the hand chose on the history's column: the one shown, or two compared.
     pub chosen: Vec<Choice>,
+    /// The edit its thumbnail was last asked under.
+    pub tile_edit: Option<u64>,
 }
 
 impl Frame {
@@ -77,6 +79,7 @@ impl Frame {
             failed: false,
             walk: None,
             chosen: Vec::new(),
+            tile_edit: None,
         }
     }
 

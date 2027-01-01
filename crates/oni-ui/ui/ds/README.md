@@ -136,9 +136,9 @@ One model for every control, as macOS draws it with full keyboard access:
 - **Tab from the photos walks the window from its top**, the gallery as the editor: the bar, the sidebar, the
   canvas, the panel. The canvas is one stop read as the photo (`CanvasKeys`, the editor's and Prepare's): holding
   the keyboard, its arrows place what it draws (the crop, the measuring window, the base's picker), ⌥ the right
-  and bottom edges, ⇧ ten times as far, Return confirms, and a badge on it says so. A key whose holder vanished
-  goes to the monitor (the window's key hook, `oni_app::outside::keyed`), and a new screen or a sheet takes the
-  keyboard back.
+  and bottom edges, ⇧ ten times as far, Return confirms, and a badge on it says so; beside a photo, Space
+  gives the keyboard back to the photos and takes the picture in the hand. A key whose holder vanished goes to the
+  monitor (the window's key hook, `oni_app::outside::keyed`), and a new screen or a sheet takes the keyboard back.
 - **A sheet keeps Tab inside it**: the monitor's two walls, Tab stops only while `Keyboard.covered`, hand the
   keyboard to the sheet's first control going forward and to its last going back.
 - **A sheet's default key holds the keyboard** (`Button { default }`): a footer's commit, a question's

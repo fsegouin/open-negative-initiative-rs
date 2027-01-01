@@ -10,18 +10,21 @@ const LEFT: &str = "\u{F702}";
 const RIGHT: &str = "\u{F703}";
 
 impl Ctl {
-    /// `walkKeys`: beside a photo a bare arrow walks the open frame's group and a bare Space, outside De-dust, fits the
-    /// picture to the window, once while held (owner's call).
-    fn walk_key(self: &Rc<Self>, text: &str, bare: bool, repeat: bool) -> bool {
+    /// `walkKeys`: beside a photo a bare arrow walks the open frame's group, and Space held takes the picture in the hand
+    /// while no field nor control has the keyboard, Shift down or not where it is `sizing` the brush; its release lets go.
+    fn walk_key(self: &Rc<Self>, text: &str, bare: bool, sizing: bool, repeat: bool) -> bool {
         let Some(w) = self.window() else { return false };
         if w.global::<App>().get_gallery() {
             return false;
         }
-        let dedust = w.global::<PanelState>().get_tab() == crate::PanelTab::Dedust;
         match text {
             UP | LEFT if bare => self.walk(-1),
             DOWN | RIGHT if bare => self.walk(1),
-            SPACE if bare && !repeat && !dedust => self.act(crate::Act::Fit),
+            SPACE if (bare || sizing) && w.get_keys_focused() => {
+                if !repeat {
+                    w.global::<Canvas>().set_space_held(true);
+                }
+            }
             _ => return false,
         }
         true
@@ -117,8 +120,9 @@ impl Ctl {
         if text == "\u{1b}" {
             return !repeat && self.escape();
         }
+        let sizing = shift && !command && !option && w.global::<Canvas>().get_painting();
         // Beside the crop the arrows move its frame rather than walk the photos.
-        if self.nudge_frame(text, command, shift, option, bare) || self.walk_key(text, bare, repeat) || self.validate_key(text, bare, repeat) {
+        if self.nudge_frame(text, command, shift, option, bare) || self.walk_key(text, bare, sizing, repeat) || self.validate_key(text, bare, repeat) {
             return true;
         }
         // The menu's ⌘C and ⌘V copy and paste the settings; ⇧⌘C and ⇧⌘V, their keys before, still do.

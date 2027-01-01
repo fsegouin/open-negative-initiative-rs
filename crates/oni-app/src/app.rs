@@ -120,7 +120,7 @@ struct Paint {
     redraws: VecDeque<(String, Option<String>)>,
     /// The pass a folder asked last, under its opening, and the thumbnails its unreachable photos need.
     pass: Option<(crate::ticket::Asked, Vec<(String, String)>, Vec<String>)>,
-    /// The redraw under way, by path.
+    /// The render under way, by path, the pass's included.
     drawing: Option<String>,
 }
 
@@ -132,6 +132,13 @@ impl Paint {
 }
 
 type Painter = Arc<(Mutex<Paint>, Condvar)>;
+
+/// The framing a tile's file shows its photo in, and the one the tile itself is to show.
+#[derive(Clone, Copy)]
+struct Framed {
+    file: Geometry,
+    tile: Geometry,
+}
 
 /// `pasteSettings`'s dialog when a look crosses rolls.
 const ANOTHER_ROLL: (&str, &str) = (oni_i18n::marked("Another Roll"), oni_i18n::marked("You are trying to apply settings from one roll to another: results may vary."));
@@ -198,6 +205,7 @@ pub struct State {
     opening: Option<String>,
     filter: crate::library::Filter,
     painter: Painter,
+    tile_files: thumbnails::Files,
     disk: mpsc::Sender<String>,
     /// Thumbnails asked of the folder and not landed yet.
     asked: HashSet<String>,
@@ -232,6 +240,8 @@ pub struct State {
     layout: Layout,
     visible: std::ops::Range<usize>,
     thumbs: Memory<Image>,
+    /// The framings each tile known stands in, by its key: a turn since moves its pixels.
+    framings: HashMap<String, Framed>,
     /// The previews kept besides the open frame's.
     previews: Arc<Mutex<Previews>>,
     /// `DSGesture`: hands on a control, which hold the thumbnails' decodes back.

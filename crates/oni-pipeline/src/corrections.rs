@@ -24,20 +24,29 @@ impl PatchKey {
     pub fn under(s: &PipelineSettings) -> impl Fn(&Correction) -> PatchKey + Copy + '_ {
         let (reading, scratches) = (oni_settings::Reading::of(s).stamp(), s.scratches.as_slice());
         move |c| {
-            let below = c.gesture.and_then(|g| scratches.iter().position(|one| one.id == g)).unwrap_or(scratches.len());
-            PatchKey { id: c.id, reading: over(reading, &scratches[..below]) }
+            let own = c.gesture.and_then(|g| scratches.iter().position(|one| one.id == g));
+            let reading = over(reading, &scratches[..own.unwrap_or(scratches.len())]);
+            PatchKey { id: c.id, reading: if own.is_some_and(|at| scratches[at].hair) { stamped(reading, HAIRS) } else { reading } }
         }
     }
 }
 
 /// `reading` with the scratches a patch is cut over: none leaves it as it is, so a photo with no scratch keeps its patches.
 fn over(reading: u64, below: &[oni_settings::frame::Scratch]) -> u64 {
-    use std::hash::{Hash, Hasher};
     below.iter().fold(reading, |reading, one| {
-        let mut h = std::collections::hash_map::DefaultHasher::new();
-        (reading, one.id.0.as_bytes()).hash(&mut h);
-        h.finish()
+        let reading = stamped(reading, one.id.0.as_bytes());
+        if one.hair { stamped(reading, HAIRS) } else { reading }
     })
+}
+
+/// What repairs a hair, raised when it gives other pixels: its patches, and those cut over it, are then made again.
+const HAIRS: u32 = 3;
+
+fn stamped(reading: u64, with: impl std::hash::Hash) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    (reading, with).hash(&mut h);
+    h.finish()
 }
 
 /// `CorrectionRenderer.tileSide`.

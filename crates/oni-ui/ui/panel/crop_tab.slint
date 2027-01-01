@@ -61,9 +61,13 @@ export component CropPane inherits Pane {
         title: @tr("Rotate & Mirror");
         help: @tr("Turns the photo a quarter at each press, or flips it. A negative scanned from its back needs a flip.");
         place: "panel/crop_tab.slint";
-        // One key a row, so a longer language still fits the name the menus give each move; each glyph
-        // draws it: a quarter turn, a flip across an upright axis, a flip across a level one; none lights.
-        Button { text: @tr("Rotate"); has-icon: true; icon: Icons.rotate; help: @tr("Rotate 90° Clockwise"); clicked => { Framing.act(Act.rotate); } }
+        // The two turns share a row in equal halves, each the way its glyph turns; the mirrors take one each, so a longer
+        // language still fits the name the menus give them. None lights.
+        ButtonGroup {
+            align: GroupAlign.fill;
+            anticlockwise := Button { text: @tr("Anticlockwise"); preferred-width: max(anticlockwise.min-width, clockwise.min-width); has-icon: true; icon: Icons.rotate-anticlockwise; help: @tr("Rotate 90° Anticlockwise"); clicked => { Framing.act(Act.rotate-anticlockwise); } }
+            clockwise := Button { text: @tr("Clockwise"); preferred-width: max(anticlockwise.min-width, clockwise.min-width); has-icon: true; icon: Icons.rotate-clockwise; help: @tr("Rotate 90° Clockwise"); clicked => { Framing.act(Act.rotate-clockwise); } }
+        }
         Button { text: @tr("Mirror Horizontally"); has-icon: true; icon: Icons.mirror; help: Framing.mirrored ? @tr("Unmirror left for right") : @tr("Mirror left for right"); clicked => { Framing.act(Act.mirror); } }
         Button { text: @tr("Mirror Vertically"); has-icon: true; icon: Icons.mirror-vertically; help: Framing.mirrored-vertically ? @tr("Unmirror top for bottom") : @tr("Mirror top for bottom"); clicked => { Framing.act(Act.mirror-vertically); } }
     }

@@ -244,6 +244,31 @@ pub fn click(rig: &Rig, window: &oni_app::MainWindow, (x, y): (f32, f32)) {
     rig.pump();
 }
 
+/// Space pressed, then let go: what lies between is done with the picture in the hand.
+pub fn space(rig: &Rig, down: bool) {
+    let text: slint::SharedString = " ".into();
+    rig.window.dispatch_event(if down { WindowEvent::KeyPressed { text } } else { WindowEvent::KeyReleased { text } });
+    rig.pump();
+}
+
+/// A hand's drag from `(x, y)` by `(across, up)`, stopped midway long enough for a render to land.
+pub fn drag(rig: &Rig, window: &oni_app::MainWindow, (x, y): (f32, f32), (across, up): (f32, f32)) {
+    let at = |part: f32| slint::LogicalPosition::new(x + across * part, y + up * part);
+    let button = slint::platform::PointerEventButton::Left;
+    rig.window.dispatch_event(WindowEvent::PointerMoved { position: at(0.0) });
+    oni_app::outside::pressed(window);
+    rig.window.dispatch_event(WindowEvent::PointerPressed { position: at(0.0), button });
+    for step in 1..=6 {
+        rig.window.dispatch_event(WindowEvent::PointerMoved { position: at(step as f32 / 6.0) });
+        rig.pump();
+        if step == 3 {
+            rig.settle();
+        }
+    }
+    rig.window.dispatch_event(WindowEvent::PointerReleased { position: at(1.0), button });
+    rig.pump();
+}
+
 /// The label assistive tools read for what holds the keyboard: its nearest accessible item's, as
 /// AccessKit reports the focus; empty while that item has none.
 pub fn focused_label(window: &impl slint::ComponentHandle) -> String {

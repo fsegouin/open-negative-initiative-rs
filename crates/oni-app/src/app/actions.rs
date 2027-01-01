@@ -169,7 +169,8 @@ impl Ctl {
             Act::MedalGold => self.label(Medal::Gold),
             Act::MedalSilver => self.label(Medal::Silver),
             Act::MedalBronze => self.label(Medal::Bronze),
-            Act::Rotate | Act::MirrorVertically | Act::ResetCrop | Act::WindowArm | Act::WindowCopy | Act::WindowPaste | Act::WindowReset => self.framing_act(action),
+            Act::RotateAnticlockwise | Act::RotateClockwise | Act::MirrorVertically | Act::ResetCrop => self.framing_act(action),
+            Act::WindowArm | Act::WindowCopy | Act::WindowPaste | Act::WindowReset => self.framing_act(action),
             // A gesture its moment does not allow.
             Act::Compare | Act::Correction | Act::Scratches | Act::Framing | Act::NewRoll | Act::ResetToDefault => {}
         }

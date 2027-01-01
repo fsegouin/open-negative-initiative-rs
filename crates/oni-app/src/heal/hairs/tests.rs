@@ -54,7 +54,7 @@ fn a_hairs_patches_give_its_light_back_with_no_seam_in_colour_and_in_grey() {
         assert!(parts.len() > 1 && apart == 0, "{} parts, {apart} pixels apart", parts.len());
         assert!(left(&hurt, clean, &path) > 0.35 && left(&out, clean, &path) < 0.06, "{}", left(&out, clean, &path));
         // Off the hair every pixel is the scan's, to the bit.
-        let far = |i: usize| path.iter().all(|p| (p.0 - (i % SIZE.0) as f64).hypot(p.1 - (i / SIZE.0) as f64) > 22.0);
+        let far = |i: usize| path.iter().all(|p| (p.0 - (i % SIZE.0) as f64).hypot(p.1 - (i / SIZE.0) as f64) > 32.0);
         assert!((0..out.len()).filter(|i| far(*i)).all(|i| out[i] == hurt[i]));
     }
 }
@@ -111,29 +111,35 @@ fn a_hair_to_the_scans_edge_is_repaired_to_its_last_pixel() {
 }
 
 #[test]
-fn a_hair_that_lets_nothing_through_changes_no_pixel_and_a_line_too_wide_makes_no_patch() {
+fn a_hair_that_lets_nothing_through_is_filled_the_same_each_time_and_film_with_none_is_left() {
     let clean = film(SIZE, 23);
     let path = bent((160.0, 120.0), 0.4);
     let one = hair_on(&path);
-    let dense = clean.under(&path, |_| 3.5).light();
-    let size = fractions();
-    let blocked = |scan: &[[f32; 4]]| {
-        let window = window(&one, size).unwrap();
-        let [x, y, w, h] = window.map(|v| v as usize);
-        let read: Vec<[f32; 4]> = (y..y + h).flat_map(|r| (x..x + w).map(move |c| r * SIZE.0 + c)).map(|i| scan[i]).collect();
-        measured(&one, size, window, &read).map(|r| r.blocked)
-    };
-    assert_eq!(blocked(&dense), Ok(1.0));
-    assert!(repaired_on(&one, &dense).unwrap().1 == dense);
-    let thin = clean.under(&path, |_| 0.4).light();
-    // Twin: one light goes through is changed.
-    assert!(blocked(&thin) == Ok(0.0) && repaired_on(&one, &thin).unwrap().1 != thin);
-    let mut wide = clean.light();
-    for (i, p) in wide.iter_mut().enumerate() {
-        let off = path.iter().map(|q| (q.0 - (i % SIZE.0) as f64).hypot(q.1 - (i / SIZE.0) as f64)).fold(f64::MAX, f64::min);
-        p[..3].iter_mut().for_each(|v| *v *= (-0.5 * (-off * off / 32.0).exp()).exp() as f32);
+    let dense = clean.under(&path, |_| 5.0).light();
+    let (_, out, apart) = repaired_on(&one, &dense).unwrap();
+    println!("{} left", left(&out, &clean, &path));
+    assert!(apart == 0 && left(&dense, &clean, &path) > 4.0 && left(&out, &clean, &path) < 0.08);
+    // Another pass on the same scan lays the same pixels, whatever threads made them.
+    assert!(repaired_on(&one, &dense).unwrap().1 == out);
+    // Twin: the same path on film no hair lies on changes nothing.
+    assert!(repaired_on(&one, &clean.light()).unwrap().1 == clean.light());
+}
+
+#[test]
+fn hairs_that_cross_are_each_repaired_over_the_other_dense_or_not() {
+    let clean = film(SIZE, 21);
+    let path = bent((160.0, 120.0), 0.4);
+    let other: Vec<At> = (0..200).map(f64::from).map(|i| (path[150].0 + 50.0 - 0.5 * i, path[150].1 - 86.0 + 0.866 * i)).collect();
+    for amount in [0.4, 5.0] {
+        let hurt = clean.under(&path, |_| 0.5).under(&other, |_| amount).light();
+        let first = repaired_on(&hair_on(&path), &hurt).unwrap().1;
+        let both = repaired_on(&hair_on(&other), &first).unwrap().1;
+        let after = [left(&both, &clean, &path), left(&both, &clean, &other)];
+        println!("{amount}: {after:.3?}");
+        assert!(after.iter().all(|l| *l < 0.1), "{amount}: {after:?}");
+        // Twin: the first alone leaves the second.
+        assert!(left(&first, &clean, &other) > 0.3);
     }
-    assert!(blocked(&wide) == Err(Unfit::Wide) && repaired_on(&one, &wide).is_none());
 }
 
 #[test]

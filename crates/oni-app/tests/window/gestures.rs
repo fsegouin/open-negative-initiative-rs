@@ -73,7 +73,8 @@ pub(crate) fn the_menus_name_what_they_do_and_the_gestures_reach_every_target() 
     assert!(!menus.get_live().larger, "fitted, this small frame has no ⌘+ above it");
     assert!(menus.get_live().fit, "⌘0 is lit once the frame has rendered");
     // A double click shows 100 %, which no menu item asked: ⌘+ follows it up to fit, and ⌘0 fits.
-    w.global::<oni_app::Canvas>().invoke_double_clicked();
+    let canvas = w.global::<oni_app::Canvas>();
+    canvas.invoke_double_clicked(canvas.get_width() / 2.0, canvas.get_height() / 2.0);
     rig.pump();
     assert_eq!(ctl.state.borrow().viewport().scale, Some(1.0));
     assert!(menus.get_live().larger, "twin of the fitted frame's dark ⌘+");

@@ -263,16 +263,23 @@ the code; a costly trap keeps its constraint and its number in two lines.
   (`scratch::base::measured`). A clear film too is light in one reading: it reaches the frames read alike, and a camera matrix or source
   encoding changed has it read again behind the hand, in the same step (`scratching::reread`);
   one repair is made whole, then cut into parts laid as patches with no feather, which would fade them at the scan's edge, under the dust (`PipelineSettings::repairs`, what every reader of patches walks).
-- **A hair is given its light back, never filled** (Scratches' Hair side, sidecar format 10098): it blocks light where a scratch lets it
-  through, a share read against the film either side of it (`oni_measure::hair`), so it asks for no film base and serves slides too. A
-  scratch that scatters light blocks it as well and goes there: light on a print from a negative, dark on a slide. A click is followed two
-  ways, by its bends (`follow`) and as a nearly straight line read on long pieces (`straight`), and the path that holds more evidence is
-  kept, the one the click lies on where two lines cross; the straight one only where it would show by itself at rest, or a speck would send
-  a line over bare film: a faint line loses the first way within a hundred pixels, a curved hair the second. Both strengths read on one
-  scale, so Sensitivity means the same for either. A repair reads the film about its parts alone: the box of a long line aslant is mostly
-  film it never looks at. Nothing finds one on its own: a thin line of the picture looks like one, and the path shown before Repair is the
-  guard. A stretch past 1.8 of natural log light holds no film to give back: it is left as scanned and the tool points to De-dust. It stands
-  in the scratches' list (`Scratch::hair`), so each is measured over the repairs before it and named under them, whichever kind.
+- **A hair is given its light back where it can be, and filled from the film beside it where it cannot** (user's call, 2026-12-31;
+  Scratches' Hair side, sidecar format 10098): it blocks light where a scratch lets it through, a share read against the film either side of
+  it (`oni_measure::hair`), so it asks for no film base and serves slides too. Its curve gives the light back first; a second pass takes the
+  marks that hang on it and what is still missing along it (`repair::rest`). Only what lets under a tenth through, what stands out once
+  given back, and a mark no curve fits, whole, is filled: the film's own tone carried across, and the grain of one whole piece of film
+  nearby at one shift (`repair::fill`), its tone alone where no clean piece is in reach, so the same scan always gives the same pixels.
+  Where the picture's own contrast is as large as what the hair takes, neither is done, as nothing tells one from the other. A mark too
+  short for a curve and a bundle wider than one are repaired alike, told from the pixels at each repair and never stored. No hair that shows
+  is refused; a click that finds none says so. A scratch that scatters light blocks it as well and goes there: light on a print from a
+  negative, dark on a slide. A click is followed two ways, by its bends (`follow`) and as a nearly straight line read on long pieces
+  (`straight`), and the path that holds more evidence is kept, the one the click lies on where two lines cross; the straight one only where
+  it would show by itself at rest, or a speck would send a line over bare film: a faint line loses the first way within a hundred pixels, a
+  curved hair the second. Where neither shows, the mark the click lies on is taken (`mark`). The strengths read on one scale, so Sensitivity
+  means the same for each. A repair reads the film within `repair::ABOUT` of its path alone: the box of a long line aslant is mostly film it
+  never looks at. Nothing finds one on its own: a thin line of the picture looks like one, and the path shown before Repair is the guard. It
+  stands in the scratches' list (`Scratch::hair`), so each is measured over the repairs before it and named under them, whichever kind; a
+  change to what repairs hairs raises `corrections::HAIRS`, which makes their patches again.
 - **A dust patch lies on the decoded scan**, before the capture's exposure and the flat-field, and its file names the
   file's reading and the scratches repaired under it (`PatchKey::under`): a gain slider never drops or re-heals a patch, which
   takes the gain of where it lies; a scratch's part is named after those repaired before it, and measured over their repair.

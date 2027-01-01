@@ -44,21 +44,23 @@ impl Scratch {
     pub const STEP: f64 = 60.0;
     /// The steps of a part: 480 pixels, a patch's tile holding 800.
     const STEPS: usize = 8;
-    /// The brush a part is laid through, in pixels of the scan: past the 4.5 a scratch's repair reaches and a hair's 5.5,
-    /// over pixels the patch holds as the scan does.
+    /// The brush a part is laid through, in pixels of the scan: past the 4.5 a scratch's repair reaches, over pixels the
+    /// patch holds as the scan does, and past the 24 a bundle of hairs' does.
     pub const RADIUS: f64 = 11.0;
+    pub const HAIR_RADIUS: f64 = 26.0;
     /// The pixels of the scan between two points of a hair's path, whose curve through them strays by a hundredth of one,
     /// and the steps of its parts: 240 pixels.
     pub const BEND: f64 = 12.0;
     const BENDS: usize = 20;
-    /// The steps a hair's parts run past its ends: with the brush's radius, the 16 pixels its own end is looked for on.
-    const PAST: f64 = 0.75;
+    /// The steps a hair's parts run past its ends: with the brush's radius, the 16 pixels its own end is looked for on and
+    /// what a repair reaches past it.
+    const PAST: f64 = 1.25;
 
     /// The parts of the path, each starting where the last ends. A part's name is drawn from the scratch's and its
     /// place, so every render and every launch finds the same patches.
     pub fn parts(&self) -> impl Iterator<Item = Correction> + '_ {
         let steps = self.path.len().saturating_sub(1);
-        let long = if self.hair { Self::BENDS } else { Self::STEPS };
+        let (long, radius) = if self.hair { (Self::BENDS, Self::HAIR_RADIUS) } else { (Self::STEPS, Self::RADIUS) };
         (0..steps).step_by(long).map(move |from| {
             let to = (from + long).min(steps);
             let name = [self.id.0.as_bytes().as_slice(), &(from as u64).to_le_bytes()].concat();
@@ -69,7 +71,7 @@ impl Scratch {
             if self.hair && to == steps {
                 stroke.push(past(self.path[steps], self.path[steps - 1]));
             }
-            Correction { id: Id::of_bytes(&name), stroke, radius: Self::RADIUS, gesture: Some(self.id) }
+            Correction { id: Id::of_bytes(&name), stroke, radius, gesture: Some(self.id) }
         })
     }
 }

@@ -106,10 +106,10 @@ fn a_hairs_parts_follow_it_past_both_ends_and_a_film_read_otherwise_never_moves_
     let one = Scratch::hair((0..50).map(|i| Point::new(0.2 + 0.012 * f64::from(i), 0.5)).collect());
     let parts: Vec<_> = one.parts().collect();
     assert_eq!(parts.len(), 3);
-    // Twenty steps a part, each starting where the last ends, and three quarters of a step past each end.
+    // Twenty steps a part, each starting where the last ends, and a step and a quarter past each end.
     assert!(parts.windows(2).all(|w| w[0].stroke.last() == w[1].stroke.first()));
     let (first, last) = (parts[0].stroke[0].x, parts[2].stroke.last().unwrap().x);
-    assert!((first - (0.2 - 0.009)).abs() < 1e-9 && (last - (0.788 + 0.009)).abs() < 1e-9, "{first} {last}");
+    assert!((first - (0.2 - 0.015)).abs() < 1e-9 && (last - (0.788 + 0.015)).abs() < 1e-9, "{first} {last}");
     assert!(parts.iter().all(|p| p.gesture == Some(one.id)) && parts[0].id != parts[1].id);
     let edge = Scratch::hair(vec![Point::new(0.0, 0.5), Point::new(0.012, 0.5), Point::new(0.024, 0.5)]);
     assert!(edge.parts().flat_map(|p| p.stroke).all(|p| p.x >= 0.0), "never off the scan");

@@ -32,7 +32,7 @@ pub(crate) fn a_pan_a_resize_and_a_pinch_move_the_before_with_the_after() {
     // Compare on at 100 %, the full resolution built and every render landed.
     ctl.act(oni_app::Act::Compare);
     rig.until("the before", Duration::from_secs(60), || canvas.get_before().size().width > 0);
-    canvas.invoke_double_clicked();
+    canvas.invoke_double_clicked(canvas.get_width() / 2.0, canvas.get_height() / 2.0);
     rig.until("the full resolution", Duration::from_secs(120), || ctl.state.borrow().full_built());
     rig.quiet(&ctl);
     assert_eq!(ctl.state.borrow().viewport().scale, Some(1.0));

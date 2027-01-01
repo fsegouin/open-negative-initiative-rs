@@ -1,6 +1,6 @@
 // The editor's canvas card: the photo the display kernel wrote, its overlays and the keys in its band.
 import { Act } from "act.slint";
-import { Colour, Flight, WalkIn, Card, CardCorners, Picture, Ground, SplitGuide, EdgePrint, FrameOverlay, FrameStyle, CorrectionMark, DustVeil, DustStyle, RingTone, Badge, Button, ButtonGroup, ButtonStyle, GroupAlign, ButtonSize, Label, TextRole, Space, Stroke, CardStyle, Icons, Tone, BadgeTone, Fit, Ring, Trace, TraceTone, Menu, ShellStyle } from "ds/ds.slint";
+import { Colour, Flight, WalkIn, Card, CardCorners, Picture, Ground, SplitGuide, EdgePrint, FrameOverlay, FrameStyle, Badge, Button, ButtonGroup, ButtonStyle, GroupAlign, ButtonSize, Label, TextRole, Space, CardStyle, Icons, Tone, BadgeTone, Fit, Menu, ShellStyle } from "ds/ds.slint";
 import { StandIn } from "stand_in.slint";
 import { PanelState, PanelTab } from "panel.slint";
 import { Library } from "library.slint";
@@ -12,6 +12,7 @@ import { Converting } from "dng.slint";
 import { CanvasKeys } from "canvas_keys.slint";
 import { Canvas, Mark } from "canvas_state.slint";
 import { BasePick } from "base_pick.slint";
+import { DustBrush } from "dust_brush.slint";
 import { ScratchPick } from "scratch_pick.slint";
 import { ZonesKey, ZonesLayer } from "zones_layer.slint";
 import { ZoomReadout } from "zoom_readout.slint";
@@ -121,7 +122,7 @@ export component CanvasCard inherits Card {
             ink: Canvas.inks.number;
         }
         ZonesLayer { width: parent.width; height: parent.height; shift: walk.shift; fade: walk.fade; }
-        // A pinch zooms about its centre; a drag pans, a double click toggles 100 %.
+        // A pinch zooms about its centre; a drag pans, a double click fits, or shows 100 % from fitted.
         ScaleRotateGestureHandler {
             width: parent.width;
             height: parent.height;
@@ -133,16 +134,28 @@ export component CanvasCard inherits Card {
                 // `NavigationCatcher.updateCursor`: Space held over the canvas shows the hand.
                 mouse-cursor: Canvas.space-held ? (self.pressed ? MouseCursor.grabbing : MouseCursor.grab) : MouseCursor.default;
                 clicked => { root.refocused(); }
-                double-clicked => { Canvas.double-clicked(); }
+                property <length> from-x;
+                property <length> from-y;
+                property <bool> panned;
+                // A press that pans is no click, whatever it followed.
+                double-clicked => { if (!self.panned) { Canvas.double-clicked(self.mouse-x, self.mouse-y); } }
                 pointer-event(event) => {
                     if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                        self.from-x = self.mouse-x;
+                        self.from-y = self.mouse-y;
+                        self.panned = false;
                         Canvas.grabbed(self.mouse-x, self.mouse-y);
                     }
                     if (event.kind == PointerEventKind.down && event.button == PointerEventButton.right) {
                         root.open-menu(self.absolute-position.x - root.absolute-position.x + self.mouse-x, self.absolute-position.y - root.absolute-position.y + self.mouse-y);
                     }
                 }
-                moved => { Canvas.dragged(self.mouse-x, self.mouse-y); }
+                moved => {
+                    if (abs(self.mouse-x - self.from-x) > Space.xs || abs(self.mouse-y - self.from-y) > Space.xs) {
+                        self.panned = true;
+                    }
+                    Canvas.dragged(self.mouse-x, self.mouse-y);
+                }
                 scroll-event(event) => {
                     root.wheeled(event, self.mouse-x, self.mouse-y)
                 }
@@ -151,6 +164,7 @@ export component CanvasCard inherits Card {
         if Canvas.cropping: FrameOverlay {
             width: parent.width;
             height: parent.height;
+            aside: Canvas.space-held;
             frame-x: Canvas.crop-x;
             frame-y: Canvas.crop-y;
             frame-width: Canvas.crop-width;
@@ -169,6 +183,7 @@ export component CanvasCard inherits Card {
             height: parent.height;
             look: FrameStyle.window;
             body-moves: !Canvas.cropping;
+            aside: Canvas.space-held;
             frame-x: Canvas.window-x;
             frame-y: Canvas.window-y;
             frame-width: Canvas.window-width;
@@ -177,116 +192,13 @@ export component CanvasCard inherits Card {
             dragged(h, dx, dy) => { Canvas.frame-dragged(true, h, dx, dy); }
             released => { Canvas.frame-released(true); }
         }
-        if Canvas.painting: Rectangle {
-            width: parent.width;
-            height: parent.height;
-            if Canvas.dust-shown: DustVeil {
-                x: Canvas.picture-x;
-                y: Canvas.picture-y;
-                width: Canvas.picture-width;
-                height: Canvas.picture-height;
-                source: Canvas.dust-mask;
-                revision: Canvas.dust-revision;
-            }
-            // The brush's white on a dark halo, seen on any photo; a correction laid keeps its own colour.
-            if Canvas.dust-shown: Rectangle {
-                width: parent.width;
-                height: parent.height;
-                for m in Canvas.dust-marks: Ring {
-                    centre-x: m.x + m.width / 2;
-                    centre-y: m.y + m.height / 2;
-                    // A ring the eye finds whatever the speck's size on the canvas.
-                    diameter: max(m.width, m.height, DustStyle.ring);
-                }
-            }
-            // A ring where the patch was copied from, the picture left whole under it.
-            for m in Canvas.source-marks: Ring {
-                tone: RingTone.sharpen;
-                centre-x: m.x + m.width / 2;
-                centre-y: m.y + m.height / 2;
-                diameter: min(m.width, m.height);
-            }
-            // `DSGuide.width(false)` dashed four on four, the dashes laid by Rust.
-            if Canvas.source-lines != "": Trace {
-                tone: TraceTone.source;
-                dashed: true;
-                width: parent.width;
-                height: parent.height;
-                commands: Canvas.source-lines;
-                thickness: Stroke.line;
-            }
-            for m in Canvas.marks: CorrectionMark {
-                x: m.x;
-                y: m.y;
-                width: m.width;
-                height: m.height;
-                number: m.number;
-            }
-            for t in Canvas.pending-strokes: Trace {
-                width: parent.width;
-                height: parent.height;
-                commands: t.commands;
-                thickness: t.width;
-            }
-            if Canvas.stroke != "": Trace {
-                width: parent.width;
-                height: parent.height;
-                commands: Canvas.stroke;
-                thickness: Canvas.stroke-width;
-            }
-            // The disc follows the pointer here, with no trip through Rust, over the picture only.
-            if paint.shows-brush: Ring {
-                centre-x: paint.mouse-x;
-                centre-y: paint.mouse-y;
-                diameter: Canvas.brush-diameter;
-            }
-            paint := TouchArea {
-                // `wantsHiddenCursor`: the disc stands for the pointer while it shows, Space aside.
-                out property <bool> shows-brush: self.has-hover && !Canvas.space-held
-                    && self.mouse-x >= Canvas.picture-x && self.mouse-x <= Canvas.picture-x + Canvas.picture-width
-                    && self.mouse-y >= Canvas.picture-y && self.mouse-y <= Canvas.picture-y + Canvas.picture-height;
-                // A press with ⌘ pans until its release, as `NavigationCatcher` takes it from the brush.
-                property <bool> panning;
-                // Space pressed mid-stroke leaves that stroke to its end.
-                enabled: !Canvas.space-held || self.pressed;
-                mouse-cursor: self.shows-brush ? MouseCursor.none : MouseCursor.default;
-                pointer-event(event) => {
-                    if (event.button == PointerEventButton.right && event.kind == PointerEventKind.down) {
-                        root.open-menu(self.absolute-position.x - root.absolute-position.x + self.mouse-x, self.absolute-position.y - root.absolute-position.y + self.mouse-y);
-                    }
-                    if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
-                        root.refocused();
-                        self.panning = event.modifiers.control;
-                        if (self.panning) {
-                            Canvas.grabbed(self.mouse-x, self.mouse-y);
-                        } else {
-                            Canvas.paint-start(self.mouse-x, self.mouse-y);
-                        }
-                    }
-                    if ((event.button == PointerEventButton.left && event.kind == PointerEventKind.up) || event.kind == PointerEventKind.cancel) {
-                        if (!self.panning) {
-                            Canvas.paint-end();
-                        }
-                        self.panning = false;
-                    }
-                }
-                moved => {
-                    if (self.panning) {
-                        Canvas.dragged(self.mouse-x, self.mouse-y);
-                    } else {
-                        Canvas.paint-move(self.mouse-x, self.mouse-y);
-                    }
-                }
-                scroll-event(event) => {
-                    root.wheeled(event, self.mouse-x, self.mouse-y)
-                }
-            }
-        }
+        if Canvas.painting: DustBrush { width: parent.width; height: parent.height; refocused => { root.refocused(); } menu(x, y) => { root.open-menu(x - root.absolute-position.x, y - root.absolute-position.y); } wheeled(event, x, y) => { root.wheeled(event, x, y) } }
         if Canvas.scratching: ScratchPick { width: parent.width; height: parent.height; refocused => { root.refocused(); } menu(x, y) => { root.open-menu(x - root.absolute-position.x, y - root.absolute-position.y); } }
         if Canvas.picking-base: BasePick { width: parent.width; height: parent.height; refocused => { root.refocused(); } }
         if Canvas.split >= 0: SplitGuide {
             before: Canvas.versus-before != "" ? Canvas.versus-before : @tr("Before");
             after: Canvas.versus-after != "" ? Canvas.versus-after : @tr("After");
+            aside: Canvas.space-held;
             x: parent.width * Canvas.split - self.width / 2;
             height: parent.height;
             dragged(at) => { Canvas.split-dragged(self.x + at); }
@@ -382,6 +294,9 @@ export component CanvasCard inherits Card {
     // The open photo's place in Tab's order, read as the photo: its arrows place the frame drawn on it.
     CanvasKeys {
         label: Canvas.status;
+        pans: true;
+        // The photos take the keyboard back first, whose release of the key lets the hand go.
+        handed => { root.refocused(); Canvas.space-held = true; }
         told: Canvas.window-shown ? @tr("Arrows move the measuring window, {}-arrows its right or bottom edge, {} ten times as far. Return applies it.", KeyWords.option, KeyWords.shift)
             : Canvas.cropping ? @tr("Arrows move the crop, {}-arrows its right or bottom edge, {} ten times as far. Return keeps it.", KeyWords.option, KeyWords.shift) : "";
     }

@@ -24,13 +24,8 @@ enum Said {
     Nothing,
     Already,
     Unread,
-    /// A hair's: one that lets nearly nothing through, one too short to measure, a click nothing joins to the one followed,
-    /// one past which nothing can be given back, and another hair a line stands beside that cannot be repaired.
-    Blocked,
-    Short,
+    /// A click nothing joins to the hair followed.
     Apart,
-    Stopped,
-    Other,
 }
 
 /// The tool on the open photo, which another photo starts again.
@@ -39,10 +34,7 @@ pub(in crate::app) struct Scratching {
     said: Said,
     /// Hairs sought in place of long scratches, kept across photos.
     hair: bool,
-    /// What of the hair followed its repair cannot give back, the last hair repaired with such a part left, and the last
-    /// click that found none, which the next may join.
-    blocked: hairs::Blocked,
-    left: Option<oni_settings::id::Id>,
+    /// The last click in Hair that found none, which the next may join.
     missed: Option<Point>,
     /// Held while the hair's search under way is wanted: let go, that search reads no further.
     seeking: Option<Arc<()>>,
@@ -113,7 +105,7 @@ impl Ctl {
             let key = oni_pipeline::corrections::PatchKey::under(settings);
             let t = &s.scratching;
             let refused = refusal(settings, t.hair);
-            let note = refused.unwrap_or_else(|| if t.left_on(settings) { hairs::left() } else { t.words() });
+            let note = refused.unwrap_or_else(|| t.words());
             let row = |(i, one): (usize, &Scratch)| crate::ScratchRow {
                 label: named(&settings.scratches[..=i]).into(),
                 failed: one.parts().any(|part| s.dust.unhealable.contains(&key(&part))),
@@ -234,7 +226,6 @@ impl Ctl {
             // A click still looked for is answered on the film before this repair: it is dropped.
             let t = &mut s.scratching;
             t.let_go();
-            t.left = (found.hair && t.blocked == hairs::Blocked::Part).then_some(found.id);
             (t.followed, t.asked, t.missed) = (None, None, None);
             t.said = if already { Said::Already } else { Said::Click };
             keeping(s.store.settings(), found).filter(|_| !already)
@@ -316,9 +307,7 @@ impl Scratching {
             Said::Reading => tr("Looking for a scratch there…"),
             Said::Found if self.found().is_some() => tr("Check that the lines follow the scratch, then repair it."),
             Said::Found | Said::Nothing if self.sensitivity < 1.0 => tr("No scratch was found there. Click right on it, or raise Sensitivity. If the line is light, pick Hair."),
-            Said::Found | Said::Nothing | Said::Blocked | Said::Short | Said::Apart | Said::Stopped | Said::Other => {
-                tr("No scratch was found there, even at full Sensitivity. Click right on it. If the line is light, pick Hair.")
-            }
+            Said::Found | Said::Nothing | Said::Apart => tr("No scratch was found there, even at full Sensitivity. Click right on it. If the line is light, pick Hair."),
             Said::Already => tr("This scratch is already repaired."),
             Said::Unread => tr("Scratches are looked for at full size, and this photo could not be read at that size."),
         }

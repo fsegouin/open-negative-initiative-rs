@@ -4,6 +4,7 @@ use super::*;
 
 mod adding;
 mod landing;
+mod turning;
 
 /// The gallery laid again from its rows, which the checks count.
 pub static ARCHIVES_LAID: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
@@ -151,6 +152,10 @@ impl Ctl {
             return;
         }
         let fingerprint = s.fingerprints.get(path).filter(|f| !f.starts_with(thumbnails::PENDING)).cloned();
+        let edit = s.edit_shown(path);
+        if let Some(f) = s.frame_for(path) {
+            f.tile_edit = edit;
+        }
         let painter = s.painter.clone();
         let (lock, wake) = &*painter;
         let mut paint = lock.lock().expect("painter");
@@ -193,8 +198,9 @@ impl Ctl {
         }
     }
 
-    /// A drawn thumbnail lands in memory and on every tile holding its photo; a failure says why.
-    pub(super) fn thumb_landed(&self, pass: Option<crate::ticket::Asked>, fingerprint: String, drawn: Result<(Vec<u8>, usize, usize), String>, name: String) {
+    /// A drawn thumbnail lands in memory and on every tile holding its photo, one older than an edit since whose redraw
+    /// waits aside; a failure says why.
+    pub(super) fn thumb_landed(&self, pass: Option<crate::ticket::Asked>, fingerprint: String, drawn: Result<workers::Tiled, String>, name: String) {
         let failure = {
             let mut s = self.state.borrow_mut();
             s.org.thumbnails_landed += 1;
@@ -207,10 +213,19 @@ impl Ctl {
                 None => s.drawing = s.drawing.saturating_sub(1),
             }
             match drawn {
-                Ok((rgba, w, h)) => {
+                Ok(((rgba, w, h), framing)) => {
                     s.failed.remove(&fingerprint);
                     s.asked.remove(&fingerprint);
-                    s.thumbs.insert(fingerprint.clone(), image(&rgba, w, h));
+                    let later = s.redrawn_again(&fingerprint);
+                    let known = s.framings.entry(fingerprint.clone()).or_insert(Framed { file: framing, tile: framing });
+                    known.file = framing;
+                    if !later {
+                        known.tile = framing;
+                    }
+                    let known = *known;
+                    if !(later && s.thumbs.contains(&fingerprint)) {
+                        s.thumbs.insert(fingerprint.clone(), known.shown(image(&rgba, w, h)));
+                    }
                     None
                 }
                 Err(why) => {
@@ -222,6 +237,7 @@ impl Ctl {
         if let Some(message) = failure {
             self.say(&message);
         }
+        self.turn_open_tile();
         self.thumbnail_reached(&fingerprint);
     }
 
@@ -231,8 +247,17 @@ impl Ctl {
         {
             let mut s = self.state.borrow_mut();
             s.asked.remove(&fingerprint);
-            s.thumbs.insert(fingerprint.clone(), image(&rgba, w, h));
+            // Drawn since it was asked, the tile in memory is the newer one.
+            if !s.thumbs.contains(&fingerprint) {
+                let picture = image(&rgba, w, h);
+                let tile = match s.framings.get(&fingerprint) {
+                    Some(known) => known.shown(picture),
+                    None => picture,
+                };
+                s.thumbs.insert(fingerprint.clone(), tile);
+            }
         }
+        self.turn_open_tile();
         self.thumbnail_reached(&fingerprint);
     }
 

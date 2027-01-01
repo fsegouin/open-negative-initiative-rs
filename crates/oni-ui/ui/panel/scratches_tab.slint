@@ -134,7 +134,7 @@ export component ScratchesPane inherits Pane {
     if Scratches.film-asked && !Scratches.film-picked: ClearFilm { }
     Section {
         title: root.hair ? @tr("Hairs") : @tr("Long Scratches");
-        help: root.hair ? @tr("Click a hair or a fine line, light on a photo from a negative and dark on a slide: two lines follow it, straight or bent. Where it grows faint, click further along it and they carry on to there. Raise Sensitivity to show a fainter one. Repair gives back the light it blocks and keeps the film’s own detail and grain. Nothing changes until you repair it.") : @tr("Click a straight scratch along or across the film: a line shows either side of it, as far as the scratch does. Raise Sensitivity to follow a fainter one. Repair takes away the light it lets through and keeps the film’s own detail and grain. Nothing changes until you repair it.");
+        help: root.hair ? @tr("Click a hair or a fine line, light on a photo from a negative and dark on a slide: two lines follow it, straight or bent. Where it grows faint, click further along it and they carry on to there. Raise Sensitivity to show a fainter one. Repair gives back the light it blocks and, where it lets none through, fills it from the film beside it. Nothing changes until you repair it.") : @tr("Click a straight scratch along or across the film: a line shows either side of it, as far as the scratch does. Raise Sensitivity to follow a fainter one. Repair takes away the light it lets through and keeps the film’s own detail and grain. Nothing changes until you repair it.");
         place: "panel/scratches_tab.slint";
         separated: false;
         SensitivitySlider { }
@@ -142,7 +142,7 @@ export component ScratchesPane inherits Pane {
             align: GroupAlign.fill;
             Button {
                 text: @tr("REPAIR"); keycap: true; fills: true; enabled: Scratches.found;
-                help: root.hair ? @tr("Gives back the light the hair between the lines blocks, as far as they go.") : @tr("Repairs the scratch between the lines, as far as they go.");
+                help: root.hair ? @tr("Repairs the hair between the lines, as far as they go.") : @tr("Repairs the scratch between the lines, as far as they go.");
                 clicked => { Scratches.repair(); }
             }
         }

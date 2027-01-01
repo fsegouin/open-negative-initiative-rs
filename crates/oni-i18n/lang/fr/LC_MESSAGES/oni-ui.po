@@ -1756,12 +1756,20 @@ msgid "Turns the photo a quarter at each press, or flips it. A negative scanned 
 msgstr "Tourne la photo d’un quart de tour à chaque appui, ou la retourne. Un négatif numérisé par l’envers doit être retourné."
 
 #: crates/oni-ui/ui/panel/crop_tab.slint
-msgid "Rotate"
-msgstr "Pivoter"
+msgid "Anticlockwise"
+msgstr "Antihoraire"
+
+#: crates/oni-ui/ui/panel/crop_tab.slint
+msgid "Rotate 90° Anticlockwise"
+msgstr "Faire pivoter de 90° dans le sens antihoraire"
+
+#: crates/oni-ui/ui/panel/crop_tab.slint
+msgid "Clockwise"
+msgstr "Horaire"
 
 #: crates/oni-ui/ui/panel/crop_tab.slint
 msgid "Rotate 90° Clockwise"
-msgstr "Faire pivoter de 90° vers la droite"
+msgstr "Faire pivoter de 90° dans le sens horaire"
 
 #: crates/oni-ui/ui/panel/crop_tab.slint
 msgid "Unmirror left for right"
@@ -2268,8 +2276,8 @@ msgid "Long Scratches"
 msgstr "Longues rayures"
 
 #: crates/oni-ui/ui/panel/scratches_tab.slint
-msgid "Click a hair or a fine line, light on a photo from a negative and dark on a slide: two lines follow it, straight or bent. Where it grows faint, click further along it and they carry on to there. Raise Sensitivity to show a fainter one. Repair gives back the light it blocks and keeps the film’s own detail and grain. Nothing changes until you repair it."
-msgstr "Cliquez sur un poil ou une ligne fine, claire sur une photo tirée d’un négatif et sombre sur une diapositive : deux lignes la suivent, droite ou courbe. Là où elle s’estompe, cliquez plus loin dessus et elles se prolongent jusque-là. Augmentez la sensibilité pour en montrer une plus faible. La réparation rend la lumière qu’elle bloque et garde les détails et le grain du film. Rien ne change avant la réparation."
+msgid "Click a hair or a fine line, light on a photo from a negative and dark on a slide: two lines follow it, straight or bent. Where it grows faint, click further along it and they carry on to there. Raise Sensitivity to show a fainter one. Repair gives back the light it blocks and, where it lets none through, fills it from the film beside it. Nothing changes until you repair it."
+msgstr "Cliquez sur un poil ou une ligne fine, claire sur une photo tirée d’un négatif et sombre sur une diapositive : deux lignes la suivent, droite ou courbe. Là où elle s’estompe, cliquez plus loin dessus et elles se prolongent jusque-là. Augmentez la sensibilité pour en montrer une plus faible. La réparation rend la lumière qu’elle bloque et, là où rien ne passe, comble avec le film voisin. Rien ne change avant la réparation."
 
 #: crates/oni-ui/ui/panel/scratches_tab.slint
 msgid "Click a straight scratch along or across the film: a line shows either side of it, as far as the scratch does. Raise Sensitivity to follow a fainter one. Repair takes away the light it lets through and keeps the film’s own detail and grain. Nothing changes until you repair it."
@@ -2280,8 +2288,8 @@ msgid "REPAIR"
 msgstr "RÉPARER"
 
 #: crates/oni-ui/ui/panel/scratches_tab.slint
-msgid "Gives back the light the hair between the lines blocks, as far as they go."
-msgstr "Rend la lumière que bloque le poil entre les lignes, aussi loin qu’elles vont."
+msgid "Repairs the hair between the lines, as far as they go."
+msgstr "Répare le poil entre les lignes, aussi loin qu’elles vont."
 
 #: crates/oni-ui/ui/panel/scratches_tab.slint
 msgid "Repairs the scratch between the lines, as far as they go."
@@ -5265,10 +5273,6 @@ msgid "Nothing could be read there: click inside the photo, on clear film."
 msgstr "Rien n’a pu être lu à cet endroit : cliquez dans la photo, sur du film transparent."
 
 #: crates/oni-app/src/app/scratching/hairs.rs
-msgid "The part that blocks nearly all the light is still there. Paint over it in De-dust."
-msgstr "La partie qui bloque presque toute la lumière est toujours là. Peignez dessus dans Dépoussiérage."
-
-#: crates/oni-app/src/app/scratching/hairs.rs
 msgid "Click a hair or a fine line on the photo."
 msgstr "Cliquez sur un poil ou une ligne fine dans la photo."
 
@@ -5277,32 +5281,12 @@ msgid "Looking for a hair there…"
 msgstr "Recherche d’un poil à cet endroit…"
 
 #: crates/oni-app/src/app/scratching/hairs.rs
-msgid "Part of this hair blocks nearly all the light. Repair leaves that part as it is: paint over it in De-dust."
-msgstr "Une partie de ce poil bloque presque toute la lumière. La réparation laisse cette partie telle quelle : peignez dessus dans Dépoussiérage."
-
-#: crates/oni-app/src/app/scratching/hairs.rs
 msgid "Check that the lines follow a mark on the film, not a detail of the picture, then repair it. If it goes on, click further along it."
 msgstr "Vérifiez que les lignes suivent un défaut du film et non un détail de l’image, puis réparez-le. S’il continue, cliquez plus loin dessus."
 
 #: crates/oni-app/src/app/scratching/hairs.rs
 msgid "Nothing joins that point to the hair. Click closer to its end."
 msgstr "Rien ne relie ce point au poil. Cliquez plus près de son extrémité."
-
-#: crates/oni-app/src/app/scratching/hairs.rs
-msgid "No more of this hair can be given back from there, and the lines stay as they were. Repair what they hold, then paint over the rest in De-dust."
-msgstr "Rien de plus de ce poil ne peut être rendu à partir de là, et les lignes restent telles quelles. Réparez ce qu’elles encadrent, puis peignez sur le reste dans Dépoussiérage."
-
-#: crates/oni-app/src/app/scratching/hairs.rs
-msgid "The hair there is too short, too dense or too wide to repair: paint over it in De-dust. The lines stay on the one found before."
-msgstr "Le poil à cet endroit est trop court, trop dense ou trop large pour être réparé : peignez dessus dans Dépoussiérage. Les lignes restent sur le poil précédent."
-
-#: crates/oni-app/src/app/scratching/hairs.rs
-msgid "This hair is too short to be measured. Paint over it in De-dust."
-msgstr "Ce poil est trop court pour être mesuré. Peignez dessus dans Dépoussiérage."
-
-#: crates/oni-app/src/app/scratching/hairs.rs
-msgid "This hair is too dense or too wide to see the film through. Paint over it in De-dust."
-msgstr "Ce poil est trop dense ou trop large pour laisser voir le film. Peignez dessus dans Dépoussiérage."
 
 #: crates/oni-app/src/app/scratching/hairs.rs
 msgid "No hair or line was found there. Click right on it, click a second point along it, or raise Sensitivity."

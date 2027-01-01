@@ -141,29 +141,27 @@ pub(crate) fn a_click_follows_a_hair_with_no_film_base_a_second_carries_it_on_an
     rig.until("its repair on the disk", LIMIT, || sidecar::read(&folder.join("A.tif"), false).unwrap().settings.scratches == kept);
     rig.until("the disk at rest", LIMIT, || !ctl.state.borrow().store().deferring());
 
-    // On a slide, Hair still picked: the dense part is told before the repair and after it, and left.
+    // On a slide, Hair still picked: a hair's dense part and one dense all along are repaired as the rest, undone and redone.
     let next = |tile| {
         ctl.act(Act::ToggleMode);
         std::thread::sleep(oni_app::system::double_click() + Duration::from_millis(50));
         open(tile);
         assert_eq!(t.get_kind(), 1, "the side picked stays");
     };
-    next(1);
-    click(path[60]);
-    if !t.get_note().starts_with("Part of this hair") {
-        click(path[270]);
+    for tile in [1, 2] {
+        next(tile);
+        click(path[60]);
+        assert!(t.get_found() && saved().scratches.is_empty(), "{tile}: {}", t.get_note());
+        let dark = line();
+        press("REPAIR");
+        rig.until("the slide's patches", LIMIT, || t.get_rows().row_count() == 1 && made());
+        rig.until("the slide's repair on the photo", LIMIT, || line() < dark / 5.0);
+        assert_eq!(t.get_note(), "Click a hair or a fine line on the photo.");
+        println!("{tile}: {dark:.1} to {:.1}, shot {}", line(), rig.shot(&format!("hairs_dense_{tile}")).display());
+        ctl.act(Act::Undo);
+        // Twin: undone, the hair is back.
+        rig.until("the slide's hair back", LIMIT, || saved().scratches.is_empty() && line() > dark * 0.8);
     }
-    assert!(t.get_found() && t.get_note().contains("De-dust"), "{}", t.get_note());
-    println!("shot {}", rig.shot("hairs_dense_part").display());
-    press("REPAIR");
-    rig.until("the slide's patches", LIMIT, || t.get_rows().row_count() == 1 && made());
-    assert!(t.get_note().contains("still there") && t.get_note().contains("De-dust"), "{}", t.get_note());
-    ctl.act(Act::Undo);
-    assert_eq!(t.get_note(), "Click a hair or a fine line on the photo.", "undone, nothing is left of it");
-    // Dense all along, nothing can be given back: no repair is offered.
-    next(2);
-    click(path[150]);
-    assert!(!t.get_found() && t.get_note().contains("too dense") && saved().scratches.is_empty(), "{}", t.get_note());
 
     // One click takes a faint straight line whole; its repair is laid, undone, redone and deleted as a hair's.
     next(3);

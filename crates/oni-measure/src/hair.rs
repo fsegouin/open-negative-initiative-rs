@@ -1,9 +1,10 @@
-//! A hair lying on the film as it was scanned: a dark line, bent or nearly straight, followed from a click, and the
-//! share of the light it blocks given back, so the film's own detail and grain stay. It writes nothing, invents no pixel.
+//! A hair lying on the film as it was scanned: a dark line or a mark, followed from a click, the light it blocks given back
+//! so the film's own detail and grain stay, and what holds no more light filled from the film beside it. It writes nothing.
 
 pub mod curve;
 pub mod evidence;
 pub mod follow;
+pub mod mark;
 pub mod repair;
 pub mod scan;
 pub mod straight;

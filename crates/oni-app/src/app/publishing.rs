@@ -10,6 +10,7 @@ impl Ctl {
     pub(crate) fn publish(self: &Rc<Self>, jump: bool) {
         let started = Instant::now();
         self.publish_store(jump);
+        self.turn_open_tile();
         self.state.borrow_mut().notches.record_publish(started.elapsed());
     }
 

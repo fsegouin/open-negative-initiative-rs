@@ -36,8 +36,11 @@ impl Ctl {
         self.lay_zones(None);
         let remembered = self.remembered_flat_field();
         let default = self.automatic_modes().balance;
-        let (failure, stranded) = {
+        let (failure, stranded, owed) = {
             let mut s = self.state.borrow_mut();
+            // Left before its tile's redraw came due, the photo is still owed it; one being drawn may land an older look.
+            let redrawn = |l: &str| s.fingerprint(l).is_some_and(|key| s.redrawn_again(key));
+            let owed = s.open_path().filter(|l| *l != path && (s.open_tile_owed(l) || redrawn(l))).map(str::to_string);
             // The frame left is stranded when it leaves edits kept for the hand that it did not show as kept.
             let leaving = s.store.path().filter(|l| *l != path).map(str::to_string);
             let shown = s.store.shows_kept();
@@ -57,7 +60,8 @@ impl Ctl {
             // A frame of its own: nothing the canvas asked of the last one, its distributions included, stands under it.
             let reading = render::Reading::of(s.store.settings());
             let previous = s.frame.take();
-            s.frame = Some(frame::Frame { away, walk: way, ..frame::Frame::opened(path, reading, previous) });
+            let tile_edit = s.edit_shown(path);
+            s.frame = Some(frame::Frame { away, walk: way, tile_edit, ..frame::Frame::opened(path, reading, previous) });
             s.org.editing_project = if s.org.projects_surface { s.project_of(path) } else { None };
             s.opened_at = asked_at;
             s.opens += 1;
@@ -70,12 +74,16 @@ impl Ctl {
             for slide in &mut s.slides {
                 slide.published = None;
             }
-            (opened, !shown && kept(&s))
+            (opened, !shown && kept(&s), owed)
         };
+        if let Some(owed) = owed {
+            self.redraw(&owed);
+        }
         let read_only = !self.state.borrow_mut().store.writable();
         // Checked before any decode, and said last, so no status of the opening covers it.
         let absent = self.say_missing(path, missing.as_ref());
         if let Some(w) = self.window() {
+            w.global::<Canvas>().set_space_held(false);
             w.global::<Canvas>().set_read_only(read_only);
             w.global::<Canvas>().set_failure("".into());
             w.global::<Canvas>().set_convertible(false);

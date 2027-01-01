@@ -17184,5 +17184,61 @@
     "title": "A change that is not kept is told over the gesture's own notice",
     "status": "done",
     "detail": "Add to Project and Remove from Project said their success over the refusal of the projects' file, and a folder located over the library's. A camera or a lens typed, a default of the Kit and a sign-in were refused in the log alone; a phone paired for the session only read as paired in its sheet. Each says why it is not kept, a gear typed on an export with that export's end. Check: the window `unread_lists::a_change_to_a_list_unread_at_the_launch_is_told_as_not_kept`, with its twin."
+  },
+  {
+    "id": 6356,
+    "type": "interface",
+    "title": "The Crop tab turns a photo either way: Anticlockwise and Clockwise side by side; a flipped photo turns the way its key says",
+    "status": "done",
+    "detail": "User's call: Rotate, clockwise alone, is two keys of one width sharing a row of Rotate & Mirror, anticlockwise at the left, its icon the clockwise one's mirror, each one step of the history as before (Act.rotate-anticlockwise, rotate-clockwise; English, French, Spanish). Cause of a second fault met there: the flips lie over the turns, so on a photo flipped one way Geometry::rotate turned the picture the other way round from its key and from its own crop, which then held other content; under one flip the quarters are counted the other way. Checks: panel_bindings (each key's turn, its undo), sidebars (one row in equal halves, three languages; twins), crop_session, dedust_turn, oni-settings geometry (a crop keeps its content through every turn and flip; twin)."
+  },
+  {
+    "id": 6357,
+    "type": "fix",
+    "title": "A photo turned or flipped shows so at once on its tile, in the grid and the column, by a key, an undo, a redo or a pasted crop",
+    "status": "done",
+    "detail": "The tile waited for its render: 400 ms before the sidecar's write, 2 s of rest, then the render, 2485 ms measured on a small TIFF. The picture a tile holds is now turned as its photo is (thumbnails::turned, State.framings, the framing each tile shows and the one its file does, so a tile read back from an older file is turned too), under 1 ms in the same check, and the render lands behind it the same way up; one older than a newer turn whose redraw waits is set aside. The open photo's redraw was also lost when another photo opened before it came due, the one timer started again for the next: the photo left is redrawn as it is left, one whose automatic balance was just laid included, which adds no step. As the app ends, never on a quit cancelled, a tile still owed its redraw loses its file, so the next launch draws it, and a render under way writes none back; a photo whose disk is away keeps its tile. A crop, a ratio or an angle still shows with the render. Checks: thumbnail_turn (both turns, a flip, undo, redo, a turn under a render, a photo left at once, a crop pasted on two photos, both read back from their files, the app ending; twins), balance_tile, quit (a quit cancelled), unplugged (the app ending with the disk away), thumbnails::turning (every pair of framings; twin)."
+  },
+  {
+    "id": 6358,
+    "type": "interface",
+    "title": "Space held takes the photo in the hand under every tool beside a photo, and fits nothing",
+    "status": "done",
+    "detail": "User's call, replacing #4105's Space that fits: beside a photo Space held shows the hand and a drag pans, with no tool, in De-dust, Scratches, both film picks, Crop, under the measuring window and Compare's line, and the tool under it takes nothing; a tap does nothing. In Scratches Space fitted the picture and a pick took the press at its release. The keys' route arms it (walk_key), so no sheet, field, control, gallery nor export is reached; the photo reached by Tab takes Space too, and in De-dust Shift may still be down from sizing the brush; the design system's FrameOverlay and SplitGuide stand aside while it is held. It is let go with the key, the tool, the photo, the canvas or the window's focus, a render landing no longer letting it go. ⌘0 and View > Zoom to Fit fit; a double click does as #6361 says where no tool takes it, and under every tool with Space held. Checks: space_hand (each place and its twin without Space, every way it is let go), scratches (a scratch and a hair), scratch_film, dedust_brush, editor_routes."
+  },
+  {
+    "id": 6359,
+    "type": "fix",
+    "title": "Repair takes a hair away whole: wide, frayed, bundled, short or letting nothing through",
+    "status": "done",
+    "detail": "User's call: every hair seen on the film can be repaired. The one bell-shaped curve fitted on a hair left a third to a half of a dark flat-topped one, its cap refused stretches light still went through, and Short and Wide refused the rest. The curve is the first pass; a second one takes the marks that hang on the path and what is still missing along it, told from the grain and from the picture's own contrast; what still stands out, or lets under a tenth through, is filled with the film's tone and one whole piece of its grain, the tone alone where no clean piece is in reach, the same at every render. A hair dense all along is read as one dense in part, so the holder it runs under is no film. Bundles and short marks are told from the pixels, so the sidecar format does not move. A click takes a mark too short to be followed, and none it does not lie on. The refusals and their texts go. Checks: `hair::repair::tests` (flat, tapered, frayed, bundled, short, dense, curled, on a slide's deep tones, over hard detail, on clean film, twice the same), `heal::hairs::tests`, the window `hairs`, each with its twin."
+  },
+  {
+    "id": 6360,
+    "type": "fix",
+    "title": "A hair repaired before is made again by what repairs hairs",
+    "status": "done",
+    "detail": "A patch was named after its decode and the repairs under it alone, so a photo repaired before kept its old patches. A hair's own patches, and those cut over it, carry the revision of what repairs hairs (`corrections::HAIRS`); a photo with no hair keeps its names. Check: `patch_keys::a_hairs_patches_and_those_cut_over_it_are_named_after_what_repairs_hairs`, with its twin."
+  },
+  {
+    "id": 6361,
+    "type": "interface",
+    "title": "A double click on the canvas fits the photo from any zoom, and shows 100 % about the point clicked when it is fitted",
+    "status": "done",
+    "detail": "User's call. It went to 100 % first and fitted from exactly 100 % alone, two double clicks from 200 %, and zoomed about the canvas's middle, the callback carrying no point. Viewport::toggle_fit fits any view not fitted (scale None, which a resize keeps), else lands on 1.0 with the pixel under the pointer held; a photo fitted past 100 % shrinks to its pixels, one fitted at exactly 100 % stays. A press that pans right after a click is no double click. No key, menu item nor phone command shared the toggle. Checks: viewport (from five zooms, the point, a resize, small photos; twins), double_click (the real clicks, a click then a pan, and Space held under Scratches, De-dust, the crop, the measuring window and the film base's pick, each with its twin)."
+  },
+  {
+    "id": 6362,
+    "type": "fix",
+    "title": "A drag on a slider or a curve hands the store one value an interval, never two at once",
+    "status": "done",
+    "detail": "A move read just past the interval, before the trailing timer already due, was handed at once and left that timer to hand the value again, 0.5 to 1.6 ms later. A hand-off made at once settles the one scheduled (`track::Hand`), on the sliders as on the editors; the last value of a hand that stops still lands. Checks: `track::tests::a_trailing_timer_run_after_a_move_hands_nothing_twice`, `editors::tests::a_move_read_before_a_late_trailing_timer_leaves_it_nothing_to_write`, each with its twin, and the window `editors`."
+  },
+  {
+    "id": 6363,
+    "type": "test",
+    "title": "The check of a field's undo holds whatever the month it runs in",
+    "status": "done",
+    "detail": "It types a 1 into the roll's month, which an undated roll shows as today's: in January the field already held it. Its roll has a date of its own. Check: the window `field_undo`."
   }
 ]

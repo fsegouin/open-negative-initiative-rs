@@ -2,10 +2,12 @@
 //! keeps its edits, written as soon as the disk is back; the gallery says the disk is not connected; a photo opened
 //! while away says so, never that its disk is here, and opens by itself once the disk is back.
 
-use oni_app::{Absent, Canvas, Library};
+use oni_app::{Absent, Canvas, Confirm, Library};
 use slint::ComponentHandle;
+use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::rc::Rc;
 use std::time::Duration;
 
 use crate::common;
@@ -68,6 +70,7 @@ pub(crate) fn a_photo_disk_pulled_out_is_said_away_and_its_edits_land_once_it_is
         common::graded_tiff(&folder.join(name), 600, 400, tone);
     }
     let (a, b) = (folder.join("A.tif"), folder.join("B.tif"));
+    let support = root.support();
     let home = root.join("home").to_string_lossy().into_owned();
     let computer = oni_library::navigator::Computer { home, volumes: "/Volumes".into() };
     let Some(app) = common::launch(root).with(|o| o.computer = computer).show() else { return };
@@ -116,4 +119,25 @@ pub(crate) fn a_photo_disk_pulled_out_is_said_away_and_its_edits_land_once_it_is
     rig.until("B's card gone", Duration::from_secs(10), || absent.get_title().is_empty());
     rig.until("B rendered", Duration::from_secs(60), || ctl.state.borrow().renders() > renders);
     assert!(b.is_file());
+
+    // Edited with its disk away as the app ends: its tile stays, as no launch could draw it again.
+    let print = {
+        let s = ctl.state.borrow();
+        s.fingerprint(s.open_path().expect("B open")).expect("its print").to_string()
+    };
+    rig.until("B's tile on the disk", Duration::from_secs(60), || !ctl.state.borrow().drawing() && oni_app::thumbnails::is_held(&support, &print));
+    disk.pull();
+    rig.until("the disk said away again", Duration::from_secs(10), || status().starts_with(&away));
+    step.invoke_step(oni_app::fields::Field::Exposure.index(), 5);
+    rig.settle();
+    // Quit as a person does: asked, its refused edit named, Quit Anyway, then the app's last writes.
+    let (told, confirm) = (Rc::new(Cell::new(None)), w.global::<Confirm>());
+    let tells = told.clone();
+    assert!(!ctl.quit_asked(move |ends| tells.set(Some(ends))), "the edit its disk refused asks first");
+    rig.until("the quit asks", Duration::from_secs(10), || confirm.get_shown());
+    assert!(confirm.get_message().contains("B.tif"), "{}", confirm.get_message());
+    confirm.invoke_answered(true);
+    rig.until("the app ends", Duration::from_secs(10), || told.get() == Some(true));
+    let _ = shell.last_writes();
+    assert!(oni_app::thumbnails::is_held(&support, &print), "the tile of a photo away is kept");
 }

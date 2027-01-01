@@ -89,9 +89,9 @@ pub(crate) fn frames_opened_together_take_one_drag_as_one_step_and_one_left_out_
     let whole = share();
     // A render lands seconds late on a software GPU: the zoomed view's draws the middle tile alone, the
     // share of the sheet that tells it landed, before the view goes back and asks the fitted one.
-    canvas.invoke_double_clicked();
+    canvas.invoke_double_clicked(canvas.get_width() / 2.0, canvas.get_height() / 2.0);
     rig.until("the sheet zoomed, its render landed", Duration::from_secs(60), || (canvas.get_frame_width() - fitted).abs() > 1.0 && share().0 < whole.0 / 2.0);
-    canvas.invoke_double_clicked();
+    canvas.invoke_double_clicked(canvas.get_width() / 2.0, canvas.get_height() / 2.0);
     rig.until("twin: the sheet back to fitted, its render landed", Duration::from_secs(60), || {
         let now = share();
         (canvas.get_frame_width() - fitted).abs() < 1.0 && (now.0 - whole.0).abs() < 0.01 && (now.1 - whole.1).abs() < 0.01

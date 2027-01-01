@@ -154,12 +154,15 @@ pub(crate) fn the_panels_routes_and_the_measuring_window_behave_as_swifts() {
     assert!(!w.global::<App>().get_gallery() && ctl.state.borrow().open_path() == Some(names[0].as_str()));
     assert!(panel.get_tab() == PanelTab::Color && canvas.get_split() < 0.0, "A opens again with no mode");
 
-    // Space beside a photo fits it to the window, once, and leaves no editor (owner's call).
+    // A tap of Space beside a photo leaves its zoom and the editor as they are; twin: ⌘0's command fits it.
     ctl.act(oni_app::Act::Larger);
     rig.pump();
     assert!(ctl.state.borrow().viewport().scale.is_some(), "zoomed in");
+    let zoomed = ctl.state.borrow().viewport();
     rig.key(" ");
-    assert!(!w.global::<App>().get_gallery() && ctl.state.borrow().viewport().scale.is_none(), "Space fits the picture, beside it");
+    assert!(!w.global::<App>().get_gallery() && ctl.state.borrow().viewport() == zoomed, "Space moves nothing by itself");
+    ctl.act(oni_app::Act::Fit);
+    assert!(ctl.state.borrow().viewport().scale.is_none(), "twin: Zoom to Fit fits it");
     // Escape is the way back; in the gallery Space opens nothing, Return the editor. Twin: Return and Escape go and come.
     rig.key("\u{1b}");
     assert!(w.global::<App>().get_gallery(), "Escape leaves the editor");

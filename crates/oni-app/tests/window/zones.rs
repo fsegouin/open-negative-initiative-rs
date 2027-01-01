@@ -135,7 +135,7 @@ pub(crate) fn the_zones_switch_follow_the_photo_and_hide_under_its_tools() {
 
     // 100 % and a pan: the overlay follows the photo, its zones kept.
     let fit = photo(w);
-    c.invoke_double_clicked();
+    c.invoke_double_clicked(c.get_width() / 2.0, c.get_height() / 2.0);
     rig.quiet(&ctl);
     c.invoke_grabbed(400.0, 300.0);
     (1..=4).for_each(|k| c.invoke_dragged(400.0 - 15.0 * k as f32, 300.0 - 10.0 * k as f32));
@@ -247,7 +247,8 @@ pub(crate) fn a_slider_s_picture_comes_at_most_a_frame_later_with_the_zones_and_
         app.rig.quiet(&ctl);
     }
     // Panned at 100 %, each frame drawn whole: the overlay's lines and numerals on the window's own cost.
-    app.shell.window.global::<Canvas>().invoke_double_clicked();
+    let c = app.shell.window.global::<Canvas>();
+    c.invoke_double_clicked(c.get_width() / 2.0, c.get_height() / 2.0);
     app.rig.quiet(&ctl);
     for on in [false, true] {
         if z.get_on() != on {

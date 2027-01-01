@@ -29,11 +29,9 @@ fn a_real_hair_is_followed_to_its_ends_and_given_its_light_back() {
         }
         assert!(off(&path, end) < 8.0, "{end:?}: {}", off(&path, end));
     }
-    let given = repair::repaired(&repair::Window { pixels: &scan.pixels, width: wide }, &path, [true, true]).expect("a repair");
+    let given = repair::repaired(&repair::Window { pixels: &scan.pixels, width: wide }, &path, [true, true]);
     let mut after = scan.pixels.clone();
-    for (at, gain) in &given.gains {
-        after[*at].iter_mut().zip(gain).for_each(|(v, g)| *v *= g);
-    }
+    given.iter().for_each(|(at, light)| after[*at][..3].copy_from_slice(light));
     // The log light `by` off the path less the film 9 off it either side, by runs of 30 pixels.
     let ways = curve::ways(&path);
     let line = |pixels: &[[f32; 4]], by: f64, from: f64| {
@@ -47,7 +45,7 @@ fn a_real_hair_is_followed_to_its_ends_and_given_its_light_back() {
     };
     let (before, left, beside) = (line(&scan.pixels, 0.0, 0.0), line(&after, 0.0, 0.0), (line(&after, 20.0, CLEAR) + line(&after, -20.0, CLEAR)) / 2.0);
     println!("{} px: {before:.4} before, {left:.4} left, {beside:.4} beside", path.len());
-    assert!(left < 1.3 * beside && given.blocked == 0.0, "{left:.4} left, {beside:.4} beside");
+    assert!(left < 1.3 * beside, "{left:.4} left, {beside:.4} beside");
     // Twin: the hair as scanned stands well out of the film.
     assert!(before > 3.0 * beside);
 }

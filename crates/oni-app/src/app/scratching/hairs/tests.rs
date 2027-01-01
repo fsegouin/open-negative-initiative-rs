@@ -25,12 +25,10 @@ fn a_click_follows_a_hair_a_further_one_carries_it_on_and_one_apart_leaves_it() 
     let first = path_of(sought(&hurt, path[80], None, None));
     assert!(off(&first, path[285]) > 10.0, "short of its faint end");
     let answer = sought(&hurt, path[285], Some(first.clone()), None);
-    assert!(matches!(answer, Answer::Line { carried: true, .. }), "it is the one standing");
     let whole = path_of(answer);
     assert!(off(&whole, path[285]) < 4.0 && off(&whole, path[10]) < 4.0, "both its ends");
     // On the line itself, the hair is followed anew from there.
     let anew = sought(&hurt, path[100], Some(whole.clone()), None);
-    assert!(matches!(anew, Answer::Line { carried: true, .. }), "it is still the one standing");
     assert!(off(&path_of(anew), path[285]) > 10.0);
     // Twins: where no hair runs, the line standing is kept, and with none there is nothing.
     let nowhere = (path[299].0 - 30.0, path[299].1 - 130.0);
@@ -44,14 +42,14 @@ fn a_faint_straight_line_takes_one_click_and_a_further_one_past_a_stretch_that_d
     let path: Vec<At> = (0..700).map(f64::from).map(|x| (100.0 + x, 180.0 + 0.1 * x)).collect();
     let faint = clean.under(&path, |_| 0.09);
     let answer = sought(&faint, (path[300].0, path[300].1 + 4.0), None, None);
-    assert!(matches!(answer, Answer::Line { strength, carried: false, .. } if strength >= follow::asked(0.5)), "at rest: {answer:?}");
+    assert!(matches!(answer, Answer::Line { strength, .. } if strength >= follow::asked(0.5)), "at rest: {answer:?}");
     let whole = path_of(answer);
     assert!(off(&whole, path[5]) < 6.0 && off(&whole, path[695]) < 6.0, "both its ends");
     // Shown at its start, then too faint for one click: a further one carries it on.
     let hurt = clean.under(&path, |s| if s < 0.55 { 0.12 } else { 0.05 });
     let first = path_of(sought(&hurt, path[150], None, None));
     let answer = sought(&hurt, path[695], Some(path[..390].to_vec()), None);
-    assert!(off(&first, path[20]) < 6.0 && matches!(answer, Answer::Line { carried: true, .. }), "{answer:?}");
+    assert!(off(&first, path[20]) < 6.0 && matches!(answer, Answer::Line { .. }), "{answer:?}");
     assert!(off(&path_of(answer), path[540]) < 5.0);
     // Twin: the same clicks where no line runs.
     assert_eq!(sought(&clean, path[300], None, None), Answer::Nothing);
@@ -65,7 +63,6 @@ fn a_click_on_another_hair_follows_that_one() {
     let hurt = clean.under(&one, |_| 0.4).under(&other, |_| 0.4);
     let first = path_of(sought(&hurt, one[150], None, None));
     let answer = sought(&hurt, other[150], Some(first.clone()), None);
-    assert!(matches!(answer, Answer::Line { carried: false, .. }), "it is not the first one");
     let second = path_of(answer);
     assert!(off(&second, other[150]) < 3.0 && off(&second, one[40]) > 30.0);
     // Twin: the first line is the first hair's.
@@ -88,7 +85,7 @@ fn two_clicks_that_each_find_none_join_a_hair_between_them() {
     assert_eq!(strict(&clean, path[270], Some(path[20])), Answer::Nothing);
     // A click on the line two clicks joined leaves it standing.
     let on = Asked { click: path[150], line: Some(joined.clone()), before: None, shown: least };
-    assert_eq!(answered(hurt.size, &on, &|window| hurt.mean(window)).unwrap(), Answer::Line { path: joined, strength: f64::INFINITY, carried: true });
+    assert_eq!(answered(hurt.size, &on, &|window| hurt.mean(window)).unwrap(), Answer::Line { path: joined, strength: f64::INFINITY });
 }
 
 #[test]
@@ -136,44 +133,40 @@ fn a_search_left_behind_reads_no_further() {
 }
 
 #[test]
-fn a_line_that_gives_nothing_back_is_told_for_what_it_is() {
-    let shown = follow::asked(0.5);
-    let (faint, strong) = (shown / 2.0, shown * 2.0);
-    for unfit in [Unfit::Short, Unfit::Wide] {
-        assert_eq!(landed(faint, None, shown, Err(unfit)), (Said::Nothing, None), "nothing the slider shows");
-    }
-    assert_eq!(landed(strong, None, shown, Err(Unfit::Short)), (Said::Short, None));
-    assert_eq!(landed(strong, None, shown, Err(Unfit::Wide)), (Said::Blocked, None));
-    let t = Scratching { hair: true, said: Said::Short, ..Default::default() };
-    assert!(t.words().contains("too short") && !t.words().contains("dense"));
-    // Twin: a faint line that can be repaired is kept, for the slider to show.
+fn a_line_no_repair_changes_is_nothing_found_and_the_one_standing_outlives_it() {
     let one = Scratch::hair(Vec::new());
-    assert_eq!(landed(faint, None, shown, Ok((one.clone(), Blocked::None))), (Said::Found, Some((one, faint, Blocked::None))));
+    let standing = || Scratching { hair: true, followed: Some((one.clone(), f64::INFINITY)), sensitivity: 0.5, ..Default::default() };
+    assert_eq!(landed(9.0, false, None), (Said::Nothing, None));
+    // Twin: one it changes is kept, with its strength for the slider to answer.
+    assert_eq!(landed(9.0, false, Some(one.clone())), (Said::Found, Some((one.clone(), 9.0))));
+    let mut t = standing();
+    t.land(0, Ok(landed(9.0, true, None)));
+    assert_eq!((t.found(), t.said), (Some(&one), Said::Apart));
+    // Twin: a click that finds nothing with none standing holds none.
+    let mut t = standing();
+    t.land(0, Ok(landed(9.0, false, None)));
+    assert_eq!(t.found(), None);
 }
 
 #[test]
-fn a_line_standing_outlives_a_click_that_gives_nothing_back() {
-    let one = Scratch::hair(Vec::new());
-    let standing = || Scratching { hair: true, followed: Some((one.clone(), f64::INFINITY)), sensitivity: 0.5, ..Default::default() };
-    // Carried on, or another hair: each told of the one the click lies on.
-    for (carried, said) in [(true, Said::Stopped), (false, Said::Other)] {
-        for unfit in [Unfit::Short, Unfit::Wide] {
-            let mut t = standing();
-            t.land(0, Ok(landed(f64::INFINITY, Some(carried), 8.0, Err(unfit))));
-            assert_eq!((t.found(), t.said), (Some(&one), said));
-            assert!(t.words().contains("De-dust") && t.words().contains("this hair") == carried, "{}", t.words());
-        }
-    }
-    // Twin: a click that finds nothing lets it go.
-    let mut t = standing();
-    t.land(0, Ok((Said::Nothing, None)));
-    assert_eq!(t.found(), None);
+fn a_click_on_a_mark_too_short_to_be_followed_takes_it_and_one_on_clean_film_takes_nothing() {
+    let clean = film(SIZE, 7);
+    let path = hair((200.0, 190.0), 0.5);
+    let hurt = clean.under(&path[..12], |_| 0.9);
+    let found = path_of(sought(&hurt, path[6], None, None));
+    assert!(found.len() < 50 && off(&found, path[6]) < 3.0, "{} px", found.len());
+    // A line standing elsewhere gives way to it.
+    let far: Vec<At> = (0..60).map(|i| (60.0 + f64::from(i), 330.0)).collect();
+    assert!(off(&path_of(sought(&hurt, path[6], Some(far.clone()), None)), path[6]) < 3.0);
+    // Twins: the same clicks on the film without it.
+    assert_eq!(sought(&clean, path[6], None, None), Answer::Nothing);
+    assert_eq!(sought(&clean, path[6], Some(far), None), Answer::Apart);
 }
 
 #[test]
 fn a_search_answers_the_click_it_was_asked_for_and_no_later_one() {
     let one = Scratch::hair(Vec::new());
-    let found = || Ok((Said::Found, Some((one.clone(), f64::INFINITY, Blocked::None))));
+    let found = || Ok((Said::Found, Some((one.clone(), f64::INFINITY))));
     let mut t = Scratching { hair: true, ask: 4, said: Said::Reading, ..Default::default() };
     for stale in [found(), Err("no longer asked".into())] {
         t.land(3, stale);
@@ -193,13 +186,7 @@ fn hair_asks_for_no_film_base_and_says_what_to_do() {
         assert!(refusal(&s, false).is_some(), "{mode:?}");
     }
     assert!(refusal(&PipelineSettings::rest(ConversionMode::Digital, true), true).is_some());
-    // The part a repair left is told while that repair stands, and no longer once it is undone.
-    let one = Scratch::hair(Vec::new());
-    let mut t = Scratching { hair: true, left: Some(one.id), ..Default::default() };
-    let bare = PipelineSettings::rest(ConversionMode::Negative, true);
-    assert!(t.left_on(&PipelineSettings { scratches: vec![one], ..bare.clone() }) && !t.left_on(&bare) && left().contains("De-dust"));
-    t.said = Said::Blocked;
-    assert!(t.words().contains("De-dust"));
+    let mut t = Scratching { hair: true, said: Said::Nothing, ..Default::default() };
     t.leave();
     assert!(t.hair && t.words() == "Click a hair or a fine line on the photo.", "the side of the tool stays: {}", t.words());
     // Twin: the other side speaks of scratches.
@@ -228,7 +215,7 @@ fn a_click_on_the_line_standing_keeps_it_where_it_is_too_faint_to_be_followed_an
     let standing = path[20..270].to_vec();
     // More than any line adds up to from one click.
     let ask = |click: At| answered(SIZE, &Asked { click, line: Some(standing.clone()), before: None, shown: f64::MAX }, &|window| hurt.mean(window)).unwrap();
-    assert_eq!(ask(standing[120]), Answer::Line { path: standing.clone(), strength: f64::INFINITY, carried: true });
+    assert_eq!(ask(standing[120]), Answer::Line { path: standing.clone(), strength: f64::INFINITY });
     // Twin: a click off it, where no hair runs, is told so.
     assert_eq!(ask((path[299].0 - 30.0, path[299].1 - 130.0)), Answer::Apart);
 }
@@ -236,11 +223,9 @@ fn a_click_on_the_line_standing_keeps_it_where_it_is_too_faint_to_be_followed_an
 #[test]
 fn what_is_said_of_the_line_standing_goes_once_the_slider_hides_it() {
     let light = f64::midpoint(follow::asked(0.5), follow::asked(0.8));
-    for said in [Said::Apart, Said::Stopped, Said::Other] {
-        let mut t = Scratching { hair: true, said, followed: Some((Scratch::hair(Vec::new()), light)), sensitivity: 0.8, ..Default::default() };
-        // Twin: shown, the line is spoken of.
-        assert!(t.found().is_some() && !t.words().starts_with("No hair"));
-        t.sensitivity = 0.5;
-        assert!(t.found().is_none() && t.words().starts_with("No hair"), "{}", t.words());
-    }
+    let mut t = Scratching { hair: true, said: Said::Apart, followed: Some((Scratch::hair(Vec::new()), light)), sensitivity: 0.8, ..Default::default() };
+    // Twin: shown, the line is spoken of.
+    assert!(t.found().is_some() && !t.words().starts_with("No hair"));
+    t.sensitivity = 0.5;
+    assert!(t.found().is_none() && t.words().starts_with("No hair"), "{}", t.words());
 }

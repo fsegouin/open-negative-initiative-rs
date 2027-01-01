@@ -224,3 +224,44 @@ fn a_long_hair_is_followed_on_the_film_about_it_alone() {
     println!("read to row {}", lowest.get());
     assert!(lowest.get() <= 768, "{}", lowest.get());
 }
+
+#[test]
+fn a_short_mark_is_taken_whole_from_a_click_and_none_on_clean_film_nor_under_a_soft_shade() {
+    let marked = |on: &Film, at: At| super::mark::found(&mut Scan::new(on.size, &|window| on.mean(window)), at, None).unwrap();
+    let path = hair((200.0, 190.0), 0.5);
+    for length in [6, 12, 22] {
+        let clean = film(SIZE, 7);
+        let found = marked(&clean.under(&path[..length], |_| 0.9), beside(path[length / 2])).unwrap_or_else(|| panic!("{length}: none"));
+        assert!(found.strength >= asked(0.5) && off(&path[..length], &found.path).iter().all(|d| *d < 4.0), "{length}");
+    }
+    // A faint line followed there, its mark away from the click, is taken for its whole length; twin: with no mark on it, none.
+    let (clean, line) = (film(SIZE, 7), Followed { path: path[..36].to_vec(), strength: 1.0 });
+    let taken = |on: &Film| super::mark::found(&mut Scan::new(on.size, &|window| on.mean(window)), path[4], Some(&line)).unwrap();
+    assert!(taken(&clean.under(&path[20..34], |_| 0.9)).is_some_and(|one| one.path == line.path && one.strength >= asked(0.5)));
+    assert!(taken(&clean).is_none());
+    // Twins: clicks over clean film, and on a shade 30 pixels wide, as a picture's own tone falls.
+    let shade = |on: &Film| Film {
+        size: SIZE,
+        log: on.log.iter().enumerate().map(|(i, v)| v.map(|v| v - 0.8 * (-((i % SIZE.0) as f64 - 200.0).powi(2) / 450.0).exp())).collect(),
+    };
+    for seed in 7..11 {
+        let clean = film(SIZE, seed);
+        for at in (0..12).map(f64::from).map(|k| (40.0 + 28.0 * k, 60.0 + 23.0 * k)) {
+            assert!(marked(&clean, at).is_none(), "{seed}: {at:?}");
+        }
+        assert!(marked(&shade(&clean), (200.0, 190.0)).is_none(), "{seed}");
+    }
+}
+
+#[test]
+fn a_mark_across_a_faint_line_away_from_the_click_is_not_taken() {
+    let (clean, path) = (film(SIZE, 7), hair((200.0, 190.0), 0.5));
+    let line = Followed { path: path[..36].to_vec(), strength: 1.0 };
+    let (at, way) = (path[27], (path[28].0 - path[27].0, path[28].1 - path[27].1));
+    let across: Vec<At> = (-9..=9).map(f64::from).map(|k| (at.0 - way.1 * k, at.1 + way.0 * k)).collect();
+    let hurt = clean.under(&across, |_| 0.9);
+    let taken = |click: At| super::mark::found(&mut Scan::new(hurt.size, &|window| hurt.mean(window)), click, Some(&line)).unwrap();
+    assert!(taken(path[2]).is_none());
+    // Twin: clicked itself, it is.
+    assert!(taken(at).is_some());
+}

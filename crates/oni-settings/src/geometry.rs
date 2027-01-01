@@ -75,10 +75,12 @@ impl Geometry {
         Geometry { crop: Rect::UNIT, crop_bypassed: true, ..*self }
     }
 
-    /// The image and the frame rotated together, a locked ratio applied again; `image` is raw.
+    /// The image and the frame rotated together as seen, `quarters` anticlockwise, a locked ratio applied again; `image`
+    /// is raw. A flip lies over the turns, so under one alone they are counted the other way.
     pub fn rotate(&mut self, quarters: i64, image: Size) {
         let steps = quarters.rem_euclid(4);
-        self.quarter_turns = (self.quarter_turns + quarters).rem_euclid(4);
+        let counted = if self.mirrored == self.mirrored_vertically { quarters } else { -quarters };
+        self.quarter_turns = (self.quarter_turns + counted).rem_euclid(4);
         for _ in 0..steps {
             self.crop = rotated_crop(self.crop);
             self.measure_window = self.measure_window.map(rotated_crop);
@@ -297,6 +299,29 @@ mod tests {
         back.rotate(-1, RAW);
         assert_eq!(back.quarter_turns, 3);
         assert!(!close(back.crop, Rect { x: 0.4, y: 0.1, width: 0.4, height: 0.3 }));
+    }
+
+    #[test]
+    fn a_turn_goes_the_same_way_round_whatever_the_flips_and_keeps_its_content() {
+        // Where the scan holds the crop's centre, from its own middle.
+        let content = |g: &Geometry| {
+            let a = placing::orientation(g, (1.0, 1.0)).0.map(f64::from);
+            let (x, y) = (g.crop.x + g.crop.width / 2.0 - 0.5, 0.5 - g.crop.y - g.crop.height / 2.0);
+            (a[0] * x + a[1] * y, a[2] * x + a[3] * y)
+        };
+        let near = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() < 1e-9 && (a.1 - b.1).abs() < 1e-9;
+        let start = Rect { x: 0.1, y: 0.2, width: 0.3, height: 0.4 };
+        for (mirrored, mirrored_vertically) in [(false, false), (true, false), (false, true), (true, true)] {
+            let still = Geometry { crop: start, mirrored, mirrored_vertically, ..Geometry::default() };
+            let mut g = still;
+            for quarters in [1, 3, 3, 2] {
+                g.rotate(quarters, RAW);
+                assert!(near(content(&g), content(&still)), "{quarters} from {still:?}");
+            }
+            // Twin: the picture turned alone leaves the crop on other content.
+            let alone = Geometry { quarter_turns: 1, ..still };
+            assert!(!near(content(&alone), content(&still)));
+        }
     }
 
     #[test]

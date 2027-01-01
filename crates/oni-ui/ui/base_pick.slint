@@ -6,11 +6,14 @@ import { Canvas } from "canvas_state.slint";
 export component BasePick inherits Rectangle {
     callback refocused();
     pick := TouchArea {
+        // Space held gives the canvas the press, the loupe gone meanwhile.
+        enabled: !Canvas.space-held || self.pressed;
+        property <bool> aims: self.has-hover && !Canvas.space-held;
         mouse-cursor: MouseCursor.crosshair;
         // `moved` fires only under a press: the pointer's place is followed as the hand hovers.
-        changed mouse-x => { Canvas.base-hover(self.mouse-x, self.mouse-y, self.has-hover); }
-        changed mouse-y => { Canvas.base-hover(self.mouse-x, self.mouse-y, self.has-hover); }
-        changed has-hover => { Canvas.base-hover(self.mouse-x, self.mouse-y, self.has-hover); }
+        changed mouse-x => { Canvas.base-hover(self.mouse-x, self.mouse-y, self.aims); }
+        changed mouse-y => { Canvas.base-hover(self.mouse-x, self.mouse-y, self.aims); }
+        changed aims => { Canvas.base-hover(self.mouse-x, self.mouse-y, self.aims); }
         clicked => {
             root.refocused();
             Canvas.base-picked(self.mouse-x, self.mouse-y);

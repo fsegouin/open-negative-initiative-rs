@@ -72,7 +72,7 @@ pub(crate) fn the_photo_flies_to_and_from_its_zoomed_view_and_lands_without_a_ju
     let (ctl, w) = (shell.ctl.clone(), &shell.window);
     let (canvas, lib) = (w.global::<Canvas>(), w.global::<Library>());
     app.edit_first();
-    canvas.invoke_double_clicked();
+    canvas.invoke_double_clicked(canvas.get_width() / 2.0, canvas.get_height() / 2.0);
     rig.until("the view at 100 %", Duration::from_secs(120), || ctl.state.borrow().placed().is_some_and(|p| !p.whole));
     rig.settle();
     // A row of the canvas at two fifths of its height, clear of the measuring window's marks.
@@ -113,7 +113,7 @@ pub(crate) fn the_photo_flies_to_and_from_its_zoomed_view_and_lands_without_a_ju
     assert!(together(&landed, &zoomed), "the photo opened again shows its zoom: {landed:?} against {zoomed:?}");
     assert!(together(&landing, &landed), "the flight's last frame lies on the view at rest: {landing:?} against {landed:?}");
     // Twin: the photo fitted, as the flight laid it before, does not lie on the zoomed view.
-    canvas.invoke_double_clicked();
+    canvas.invoke_double_clicked(canvas.get_width() / 2.0, canvas.get_height() / 2.0);
     rig.until("the photo fitted", Duration::from_secs(60), || ctl.state.borrow().placed().is_some_and(|p| p.whole));
     rig.settle();
     let fitted = edges(&rig.drawn(), y, span);

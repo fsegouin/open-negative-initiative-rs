@@ -97,6 +97,23 @@ fn a_curve_drag_writes_at_the_hand_s_pace_and_undoes_in_one_step() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+#[test]
+fn a_move_read_before_a_late_trailing_timer_leaves_it_nothing_to_write() {
+    let (mut store, dir) = fresh("editors-late-timer");
+    let mut g = gestures();
+    let t0 = Instant::now();
+    g.press(&mut store, Plot::Curves, (150.0, 150.0), t0);
+    let early = t0 + Duration::from_millis(1);
+    assert!(matches!(g.drag(&mut store, Plot::Curves, (150.0, 140.0), false, early), Then::Trail(_)));
+    let late = t0 + Duration::from_millis(9);
+    assert_eq!(g.drag(&mut store, Plot::Curves, (150.0, 130.0), false, late), Then::Publish);
+    assert_eq!((g.trailed(&mut store, late), g.writes), (Then::Nothing, 2), "the move wrote, the timer writes nothing");
+    // Twin: with no move since, the same timer writes the value it was left.
+    assert!(matches!(g.drag(&mut store, Plot::Curves, (150.0, 120.0), false, late + Duration::from_millis(1)), Then::Trail(_)));
+    assert_eq!((g.trailed(&mut store, late + Duration::from_millis(9)), g.writes), (Then::Publish, 3));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 const HAND_MS: f64 = crate::track::HAND_INTERVAL.as_nanos() as f64 / 1e6;
 
 #[test]

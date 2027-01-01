@@ -5,8 +5,9 @@ use oni_measure::scratch::{Band, repaired};
 use oni_pipeline::corrections::{self, Area};
 use oni_settings::frame::{Correction, Scratch};
 
-/// The film read either side of a path for its tone, in pixels of the scan.
+/// The film read past a patch for its tone, in pixels of the scan, and past a hair's, whose repair reads farther.
 const BESIDE: f64 = 14.0;
+const BESIDE_HAIR: f64 = oni_measure::hair::repair::ABOUT as f64 - Scratch::HAIR_RADIUS;
 /// The least light a logarithm is taken of: a decode holds none on its blackest pixels.
 const LEAST: f32 = 1e-6;
 
@@ -27,7 +28,7 @@ pub fn window(scratch: &Scratch, size: (f64, f64)) -> Option<[u32; 4]> {
     }
     let mut bounds: Option<[f64; 4]> = None;
     for part in scratch.parts() {
-        let at = about(&part, size);
+        let at = about(&part, scratch.hair, size);
         let b = bounds.unwrap_or(at);
         bounds = Some([b[0].min(at[0]), b[1].min(at[1]), b[2].max(at[2]), b[3].max(at[3])]);
     }
@@ -35,11 +36,13 @@ pub fn window(scratch: &Scratch, size: (f64, f64)) -> Option<[u32; 4]> {
     (x1 > x0 && y1 > y0).then_some([x0, y0, x1 - x0, y1 - y0].map(|v| v as u32))
 }
 
-/// What a repair reads about `part`, its patch and the film beside it: left, top, right and bottom, on the scan.
-fn about(part: &Correction, size: (f64, f64)) -> [f64; 4] {
+/// What a repair reads about `part`, of a `hair` or a scratch: its patch and the film beside it, left, top, right and
+/// bottom on the scan.
+fn about(part: &Correction, hair: bool, size: (f64, f64)) -> [f64; 4] {
+    let beside = if hair { BESIDE_HAIR } else { BESIDE };
     let extent: Area = [0.0, 0.0, size.0, size.1];
     let [x, y, w, h] = corrections::patch_rect(part, extent);
-    [(x - BESIDE).max(0.0).floor(), (y - BESIDE).max(0.0).floor(), (x + w + BESIDE).min(size.0).ceil(), (y + h + BESIDE).min(size.1).ceil()]
+    [(x - beside).max(0.0).floor(), (y - beside).max(0.0).floor(), (x + w + beside).min(size.0).ceil(), (y + h + beside).min(size.1).ceil()]
 }
 
 /// The pixels of `window` a repair of `scratch` asks `read` for: a hair's about its parts alone and black elsewhere, as the
@@ -51,7 +54,7 @@ pub fn pixels(scratch: &Scratch, size: (f64, f64), window: [u32; 4], read: impl 
     let [left, top, wide, high] = window.map(|v| v as usize);
     let mut out = vec![[0.0; 4]; wide * high];
     for part in scratch.parts() {
-        let [x0, y0, x1, y1] = about(&part, size).map(|v| v as usize);
+        let [x0, y0, x1, y1] = about(&part, true, size).map(|v| v as usize);
         let area = read([x0, y0, x1 - x0, y1 - y0].map(|v| v as u32))?;
         for (r, row) in area.chunks_exact(x1 - x0).enumerate() {
             out[(y0 - top + r) * wide + x0 - left..][..row.len()].copy_from_slice(row);
@@ -60,12 +63,12 @@ pub fn pixels(scratch: &Scratch, size: (f64, f64), window: [u32; 4], read: impl 
     Ok(out)
 }
 
-/// `scratch` repaired on `pixels`, its `window` of a scan of `size`, as its parts' patches. None when the film along it
-/// cannot be measured on any channel; a channel that cannot alone stays as scanned.
+/// `scratch` repaired on `pixels`, its `window` of a scan of `size`, as its parts' patches. None when the film along a
+/// scratch cannot be measured on any channel; a channel that cannot alone stays as scanned.
 pub fn patches(scratch: &Scratch, size: (f64, f64), window: [u32; 4], mut pixels: Vec<[f32; 4]>) -> Option<Vec<Part>> {
     if scratch.hair {
-        for (at, gain) in super::hair_measured(scratch, size, window, &pixels).ok()?.gains {
-            pixels[at].iter_mut().zip(gain).for_each(|(light, gain)| *light *= gain);
+        for (at, light) in super::hair_measured(scratch, size, window, &pixels) {
+            pixels[at][..3].copy_from_slice(&light);
         }
         return Some(cut(scratch, size, window, &pixels));
     }

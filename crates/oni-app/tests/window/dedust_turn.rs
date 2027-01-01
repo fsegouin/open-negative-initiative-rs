@@ -62,7 +62,7 @@ pub(crate) fn a_stroke_stays_on_its_scan_point_through_turns_and_mirrors() {
     assert!((at.0 - clicked.0).abs() < 1.0 && (at.1 - clicked.1).abs() < 1.0, "the marker at {at:?}, the click at {clicked:?}");
 
     // Turned and mirrored, the stroke stays and its marker follows the scan point onto the new picture.
-    for (name, act) in [("a turn", oni_app::Act::Rotate), ("a mirror", oni_app::Act::Mirror)] {
+    for (name, act) in [("a turn", oni_app::Act::RotateClockwise), ("a turn back", oni_app::Act::RotateAnticlockwise), ("a mirror", oni_app::Act::Mirror)] {
         let before = ctl.state.borrow().store().settings().geometry;
         ctl.act(act);
         let g = ctl.state.borrow().store().settings().geometry;

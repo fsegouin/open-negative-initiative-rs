@@ -3,9 +3,8 @@
 import { DS } from "tokens.slint";
 import { Colour, CropStyle, Space, Stroke, Type, PlotStyle } from "theme.slint";
 import { Badge } from "badge.slint";
-import { TextRole, Label } from "base.slint";
+import { Label } from "base.slint";
 import { GuideLine } from "guides.slint";
-import { RingTone, Ring } from "marks.slint";
 import { Icons } from "icons.slint";
 import { HatchStyle } from "theme_views.slint";
 
@@ -50,6 +49,9 @@ export component EdgePrint inherits Label {
 // under the hand never changes what the drag reads.
 component Grab inherits TouchArea {
     in property <int> handle;
+    in property <bool> takes: true;
+    // A frame already in the hand is held to its release.
+    enabled: self.takes || self.pressed;
     callback grabbed(int);
     callback dragged(int, length, length);
     callback released();
@@ -143,6 +145,8 @@ export component FrameOverlay inherits Rectangle {
     in property <length> frame-height;
     in property <FrameStyle> look: FrameStyle.crop;
     in property <bool> body-moves: true;
+    // Every press goes to what lies under the overlay, as while Space pans the canvas.
+    in property <bool> aside;
     // What lies outside the frame hatched, as a measuring window's on Prepare the Roll, within the area given: the whole
     // overlay, or the picture alone.
     in property <bool> hatched;
@@ -248,7 +252,7 @@ export component FrameOverlay inherits Rectangle {
         y: root.frame-y;
         width: root.frame-width;
         height: root.frame-height;
-        enabled: root.body-moves;
+        takes: root.body-moves && !root.aside;
         handle: 0;
         mouse-cursor: root.body-moves ? grab : default;
         grabbed(h) => { root.held = h; root.grabbed(h); }
@@ -279,6 +283,7 @@ export component FrameOverlay inherits Rectangle {
         }
         grab := Grab {
             handle: e.handle;
+            takes: !root.aside;
             mouse-cursor: e.across ? ew-resize : ns-resize;
             grabbed(h) => { root.held = h; root.grabbed(h); }
             dragged(h, dx, dy) => { root.dragged(h, dx, dy); }
@@ -308,60 +313,12 @@ export component FrameOverlay inherits Rectangle {
         }
         corner-grab := Grab {
             handle: c.handle;
+            takes: !root.aside;
             mouse-cursor: (c.right == c.bottom) ? nwse-resize : nesw-resize;
             grabbed(h) => { root.held = h; root.grabbed(h); }
             dragged(h, dx, dy) => { root.dragged(h, dx, dy); }
             released => { root.held = -1; root.released(); }
         }
-    }
-}
-
-// A De-dust reminder: the dust a patch covers, as the frame shows it unpatched.
-export component DustOriginal inherits Rectangle {
-    in property <image> source;
-    width: CropStyle.dust-original;
-    height: CropStyle.dust-original;
-    border-radius: CropStyle.well-radius;
-    background: Colour.contrast-edge;
-    clip: true;
-    Image {
-        width: parent.width;
-        height: parent.height;
-        source: root.source;
-        image-fit: cover;
-    }
-}
-
-// A correction on the canvas, over the box its stroke spans: `Circle()`'s ring at the box's shorter
-// side and, off the box's top-right corner, its number.
-export component CorrectionMark inherits Rectangle {
-    in property <int> number;
-    Ring {
-        tone: RingTone.sharpen;
-        centre-x: parent.width / 2;
-        centre-y: parent.height / 2;
-        diameter: min(parent.width, parent.height);
-    }
-    // Half an `xxs` clear of the ring, as Swift's alignment guides set it.
-    if root.number > 0: Badge {
-        x: parent.width + Space.xxs / 2;
-        y: -self.height - Space.xxs / 2;
-        text: root.number;
-        role: TextRole.label;
-    }
-}
-
-// Auto De-dust's reading over the picture: the veil the kernel writes where the reading does not reach.
-export component DustVeil inherits Rectangle {
-    in property <image> source;
-    // `Picture.revision`: a notch rewrites the texture behind `source`, which changes no property.
-    in property <int> revision;
-    Image {
-        width: parent.width;
-        height: parent.height;
-        source: root.source;
-        image-fit: root.revision < 0 ? ImageFit.contain : ImageFit.fill;
-        image-rendering: pixelated;
     }
 }
 

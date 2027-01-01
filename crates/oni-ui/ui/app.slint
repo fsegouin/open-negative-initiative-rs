@@ -88,12 +88,13 @@ export component MainWindow inherits AppWindow {
     // The trees' layout follows the mode, told from here: a column made with the new mode would see nothing change.
     property <bool> gallery: App.gallery;
     changed gallery => { Library.tree-moded(); }
-    changed beside-photo => { keys.focus(); Tip.shown = false; Tips.close(); }
+    changed beside-photo => { Canvas.space-held = false; keys.focus(); Tip.shown = false; Tips.close(); }
     // A help card goes with its mark: the pane, what Info stands on, the hidden panel sliding off.
     property <PanelTab> pane: PanelState.tab;
     property <InfoKind> info: Library.info-kind;
     property <bool> panel-seen: !App.panel-hidden || root.revealed-panel;
-    changed pane => { Tips.close(); }
+    // The hand Space holds stays with the canvas and the tool it was pressed on.
+    changed pane => { Tips.close(); Canvas.space-held = false; }
     changed info => { Tips.close(); }
     changed panel-seen => { Tips.close(); }
     // Any sheet over the window (`Shown`); one closing over another hands the keyboard down (`Sheet`).
@@ -215,10 +216,6 @@ export component MainWindow inherits AppWindow {
         // A key released while another window held the focus never comes: Space is let go with it.
         changed has-focus => { if (!self.has-focus) { Canvas.space-held = false; } }
         key-pressed(event) => {
-            if (event.text == " " && Canvas.painting) {
-                Canvas.space-held = true;
-                return EventResult.accept;
-            }
             if (App.key(event.text, event.modifiers.control, event.modifiers.meta, event.modifiers.shift, event.modifiers.alt, event.repeat)) {
                 return EventResult.accept;
             }

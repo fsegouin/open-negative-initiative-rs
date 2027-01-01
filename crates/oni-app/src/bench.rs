@@ -328,7 +328,8 @@ pub fn start(ctl: &Rc<Ctl>, mode: Mode, done: impl FnOnce(String) + 'static) {
                     if mode == Mode::Resize && zoomed_at.get().is_none_or(|n| ctl.state.borrow().renders() <= n) {
                         if zoomed_at.get().is_none() {
                             zoomed_at.set(Some(ctl.state.borrow().renders()));
-                            w.global::<crate::Canvas>().invoke_double_clicked();
+                            let c = w.global::<crate::Canvas>();
+                            c.invoke_double_clicked(c.get_width() / 2.0, c.get_height() / 2.0);
                         }
                         return;
                     }

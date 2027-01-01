@@ -35,7 +35,6 @@ impl Ctl {
             }
             c.set_painting(false);
             self.publish_found(None);
-            c.set_space_held(false);
             return;
         }
         let frame = self.image_frame(false);

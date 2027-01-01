@@ -267,8 +267,9 @@ impl Ctl {
         let Some(image) = self.image_size() else { return };
         let mut g = self.state.borrow().store.settings().geometry;
         match action {
-            // Three quarters counter-clockwise is one clockwise, as the key says: the render turns the other way.
-            crate::Act::Rotate => g.rotate(3, image),
+            // A quarter turn is counted anticlockwise, as the render turns: three of them are one clockwise.
+            crate::Act::RotateAnticlockwise => g.rotate(1, image),
+            crate::Act::RotateClockwise => g.rotate(3, image),
             crate::Act::Mirror => g.mirror(),
             crate::Act::MirrorVertically => g.mirror_vertically(),
             crate::Act::ResetCrop => g = Geometry::reset_keeping(&g),

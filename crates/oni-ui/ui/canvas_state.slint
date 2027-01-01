@@ -119,7 +119,7 @@ export global Canvas {
     in property <bool> scratching;
     in property <string> scratch-lines;
     in property <bool> scratch-laid;
-    // Space held in De-dust: the drag pans instead of painting.
+    // Space held beside a photo: the drag pans, whatever tool lies on the canvas.
     in-out property <bool> space-held;
     // The crop's size while a handle is held, above the frame.
     in property <string> crop-badge;
@@ -140,7 +140,7 @@ export global Canvas {
     callback brush-scrolled(length, length);
     callback scratch-clicked(length, length);
     callback resized();
-    callback double-clicked();
+    callback double-clicked(length, length);
     callback grabbed(length, length);
     callback dragged(length, length);
     // The wheel's delta, the pointer, and whether ⌘ is held; answers whether the canvas took it.

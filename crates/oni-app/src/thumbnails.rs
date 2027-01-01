@@ -5,6 +5,7 @@ use crate::display::Screen;
 use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 /// The long side in pixels, the only size produced or held.
@@ -95,6 +96,26 @@ pub fn persist(support: &Path, fingerprint: &str, data: &[u8]) -> std::io::Resul
     oni_settings::atomic::write_atomically(&folder.join(file_name(fingerprint)), data)
 }
 
+/// The tiles' files until the app ends: a render still under way then would write back one the end let go.
+#[derive(Clone, Default)]
+pub struct Files {
+    ended: Arc<Mutex<bool>>,
+}
+
+impl Files {
+    /// `persist`, and nothing once the app ends.
+    pub fn persist(&self, support: &Path, fingerprint: &str, data: &[u8]) -> std::io::Result<()> {
+        let ended = self.ended.lock().unwrap_or_else(PoisonError::into_inner);
+        if *ended { Ok(()) } else { persist(support, fingerprint, data) }
+    }
+
+    /// The app ends: the tiles `owed` a redraw go, so the next launch draws them, read once no file changes any more.
+    pub fn end(&self, support: &Path, owed: impl FnOnce() -> Vec<String>) {
+        *self.ended.lock().unwrap_or_else(PoisonError::into_inner) = true;
+        owed().iter().for_each(|fingerprint| forget(support, fingerprint));
+    }
+}
+
 /// A held file decoded to RGBA for `screen`, its sRGB carried to the screen's primaries once here
 /// so the grid never matches a tile at each frame.
 pub fn load(support: &Path, fingerprint: &str, screen: Screen) -> Option<(Vec<u8>, usize, usize)> {
@@ -177,6 +198,8 @@ impl<T: Clone> Memory<T> {
 
 mod screen;
 pub use screen::{ToScreen, from_screen, to_screen};
+mod turning;
+pub use turning::turned;
 mod sweep;
 pub use sweep::{FRESH, SWEPT, sweep};
 mod depiction;
@@ -256,6 +279,23 @@ mod tests {
         assert!(error <= 12, "a flat channel survives the JPEG within {error}");
         // Twin: another fingerprint finds no file, so a tile waits for the pass instead of showing another photo.
         assert!(load(&support, "124-no-date-abc", Screen::Srgb).is_none());
+        let _ = std::fs::remove_dir_all(&support);
+    }
+
+    #[test]
+    fn a_tile_the_end_lets_go_is_not_written_back_and_no_other_goes() {
+        let support = std::env::temp_dir().join(format!("oni-app-ended-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&support);
+        let (files, data) = (Files::default(), jpeg(&[200u8; 16 * 16 * 4], 16, 16).unwrap());
+        ["turned", "at rest"].iter().for_each(|print| files.persist(&support, print, &data).unwrap());
+        files.end(&support, || vec!["turned".to_owned()]);
+        // The painter's own handle, its render of the older turn ending now.
+        files.clone().persist(&support, "turned", &data).unwrap();
+        assert!(!is_held(&support, "turned"));
+        // Twins: a photo at rest keeps its tile, and a write that asks nothing puts the older one back.
+        assert!(is_held(&support, "at rest"));
+        persist(&support, "turned", &data).unwrap();
+        assert!(is_held(&support, "turned"));
         let _ = std::fs::remove_dir_all(&support);
     }
 

@@ -35,7 +35,7 @@ pub(super) fn traverse(ctl: &Rc<Ctl>, done: impl FnOnce(String) + 'static) {
             if ready && full && healed(&ctl) {
                 *drawn.borrow_mut() = frame_clock(&ctl);
                 began.set(Instant::now());
-                c.invoke_double_clicked();
+                c.invoke_double_clicked(c.get_width() / 2.0, c.get_height() / 2.0);
                 c.invoke_grabbed(1600.0, 1000.0);
                 from.set(Some(count));
             }

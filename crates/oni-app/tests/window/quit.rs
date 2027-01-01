@@ -64,6 +64,9 @@ pub(crate) fn closing_writes_the_last_settings_and_a_failed_write_asks_first() {
 
     // A folder standing where the sidecar goes, a new value cannot be written on either system: the
     // close asks, and Return keeps the app open.
+    let (support, print) = (app.root.support(), ctl.state.borrow().fingerprint(&oni_library::paths::canonical(&a)).expect("its print").to_string());
+    let tiled = || oni_app::thumbnails::is_held(&support, &print);
+    rig.until("its tile on the disk", Duration::from_secs(60), || tiled() && !ctl.state.borrow().drawing());
     let again = drag(60.0);
     let sidecar = oni_settings::sidecar::url_for(&a);
     std::fs::remove_file(&sidecar).unwrap();
@@ -75,6 +78,7 @@ pub(crate) fn closing_writes_the_last_settings_and_a_failed_write_asks_first() {
     let title = confirm.get_title().to_string();
     assert!(confirm.get_cancel_default() && !confirm.get_destructive(), "Cancel is the alert's default");
     rig.key("\n");
+    assert!(tiled(), "a quit cancelled keeps the photo's tile");
     std::fs::remove_dir(&sidecar).unwrap();
     assert!(shown, "a failed write asks before quitting");
     assert_eq!(title, "Your latest settings could not be saved");

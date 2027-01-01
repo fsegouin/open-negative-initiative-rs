@@ -55,6 +55,12 @@ fn spans_alone(met: &[(String, f32, f32)], start: f32, edge: f32) -> bool {
     matches!(met, [(_, from, to)] if from - start <= 4.0 && *to <= edge && edge - to <= 4.0)
 }
 
+/// Two keys on one row, a group's gap apart, of one width from the block's one edge to the other.
+fn shares_block(left: &common::Placed, right: &common::Placed, start: f32, edge: f32) -> bool {
+    let near = |a: f32, b: f32| (a - b).abs() <= 1.0;
+    near(left.y, right.y) && near(left.width, right.width) && near(left.x, start) && near(right.x + right.width, edge) && near(left.x + left.width + GROUP_GAP, right.x)
+}
+
 /// The glyph and its word, from the first ink to the last, centred on a key across the block, to within a few points.
 fn centred(words: &[(f32, f32)], start: f32, edge: f32) -> bool {
     matches!((words.first(), words.last()), (Some((from, _)), Some((_, to))) if ((from + to) / 2.0 - (start + edge) / 2.0).abs() <= 3.0)
@@ -141,11 +147,24 @@ pub(crate) fn the_sidebars_lay_their_keys_in_groups_as_swift() {
     // Twin: keys hugging their words, the last centred in the rest of the group.
     assert!(!evenly_apart(&[(968.0, 1000.0), (1024.0, 1059.0), (1124.0, 1210.0)], start, edge));
 
-    // Rotate & Mirror's keys one a row, as words naming an axis need: each alone spans the block,
-    // inside it, its glyph and word centred; the window taller, so the three stand in sight.
+    // Rotate & Mirror: the turns halve a row, anticlockwise left, in every language; each mirror alone spans the block,
+    // its glyph and word centred, as words naming an axis need; the window taller, so all stand in sight.
     rig.window.set_size(slint::PhysicalSize::new(1280, 1000));
     rig.settle();
-    for help in ["Rotate 90° Clockwise", "Mirror left for right", "Mirror top for bottom"] {
+    for language in oni_i18n::Language::ALL {
+        common::speak(w, language);
+        rig.settle();
+        let [back, on] = ["Anticlockwise", "Clockwise"].map(|word| common::the(w, i_slint_backend_testing::AccessibleRole::Button, oni_i18n::tr(word)));
+        assert!(shares_block(&back, &on, start, edge), "{language:?}: the two turns halve the block: {back:?} {on:?}");
+        // Twins: the two the other way round; each key as wide as its word asks; a word too long, which pushes the row
+        // past the block's edge.
+        assert!(!shares_block(&on, &back, start, edge));
+        assert!(!shares_block(&common::Placed { width: back.width + 12.0, ..back }, &common::Placed { x: on.x + 12.0, width: on.width - 12.0, ..on }, start, edge));
+        assert!(!shares_block(&common::Placed { width: back.width + 20.0, ..back }, &common::Placed { x: on.x + 20.0, ..on }, start, edge));
+    }
+    common::speak(w, oni_i18n::Language::English);
+    rig.settle();
+    for help in ["Mirror left for right", "Mirror top for bottom"] {
         let y = row_of(rig, &tip, left + 20.0, help).unwrap_or_else(|| panic!("{help} at the block's left"));
         let met = notes_along(rig, &tip, left, right, y);
         assert!(spans_alone(&met, start, edge), "{help}: its key alone spans the block: {met:?}");

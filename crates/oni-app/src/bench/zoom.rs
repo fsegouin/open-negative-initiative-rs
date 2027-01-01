@@ -73,7 +73,7 @@ pub(super) fn zoom(ctl: &Rc<Ctl>, done: impl FnOnce(String) + 'static) {
                         return;
                     }
                     let early = ctl.state.borrow().views().count();
-                    c.invoke_double_clicked();
+                    c.invoke_double_clicked(c.get_width() / 2.0, c.get_height() / 2.0);
                     c.invoke_grabbed(200.0, 200.0);
                     phase.set(Zoomed::In { asked: Instant::now(), step: 0, early });
                 }

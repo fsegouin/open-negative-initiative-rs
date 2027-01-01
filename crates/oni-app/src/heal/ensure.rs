@@ -80,7 +80,7 @@ fn repaired(engine: &Shared, full: &Source, settings: &PipelineSettings, at: usi
     if scratch(caches, settings, skip).is_some_and(|first| first < at) {
         return Ok(Vec::new());
     }
-    let parts = super::scratches::patches(one, size, window, pixels).ok_or(if one.hair { "a hair cannot be measured along its path" } else { "a scratch cannot be measured along its path" })?;
+    let parts = super::scratches::patches(one, size, window, pixels).ok_or("a scratch cannot be measured along its path")?;
     let mut made = Vec::with_capacity(parts.len());
     for part in parts {
         let key = PatchKey::of(settings, &part.correction);

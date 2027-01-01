@@ -24,17 +24,11 @@ const LEFT: f32 = WINDOW.0 as f32 - 340.0;
 const BASE: [f32; 3] = [0.5, 0.4, 0.3];
 
 /// Everything Hair says under REPAIR.
-const NOTES: [&str; 14] = [
+const NOTES: [&str; 8] = [
     "Click a hair or a fine line on the photo.",
     "Looking for a hair there…",
     "Check that the lines follow a mark on the film, not a detail of the picture, then repair it. If it goes on, click further along it.",
-    "Part of this hair blocks nearly all the light. Repair leaves that part as it is: paint over it in De-dust.",
-    "The part that blocks nearly all the light is still there. Paint over it in De-dust.",
     "Nothing joins that point to the hair. Click closer to its end.",
-    "No more of this hair can be given back from there, and the lines stay as they were. Repair what they hold, then paint over the rest in De-dust.",
-    "The hair there is too short, too dense or too wide to repair: paint over it in De-dust. The lines stay on the one found before.",
-    "This hair is too short to be measured. Paint over it in De-dust.",
-    "This hair is too dense or too wide to see the film through. Paint over it in De-dust.",
     "No hair or line was found there. Click right on it, click a second point along it, or raise Sensitivity.",
     "No hair or line was found there, even at full Sensitivity. Click right on it, or click a second point along it.",
     "This hair is already repaired.",

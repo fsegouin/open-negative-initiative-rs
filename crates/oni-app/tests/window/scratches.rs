@@ -321,6 +321,34 @@ pub(crate) fn a_hand_clicks_to_seek_and_drags_to_pan_and_every_failure_is_told()
     landed("the click after the drag");
     assert!(t.get_found(), "twin: {}", t.get_note());
 
+    // Space held, a drag begun on a mark pans and a press there seeks nothing, let go before the button or after.
+    // Each side taken anew asks for a click.
+    for kind in [1, 0] {
+        t.invoke_kind_picked(kind);
+        rig.settle();
+        let (note, view) = (t.get_note(), ctl.state.borrow().viewport());
+        let on = place(1300.0, row(1300.0));
+        common::space(rig, true);
+        assert!(c.get_space_held() && ctl.state.borrow().viewport() == view, "Space moves nothing by itself");
+        common::drag(rig, w, on, (-40.0, 0.0));
+        assert!(c.get_space_held(), "the renders of a pan leave Space held");
+        let panned = ctl.state.borrow().viewport();
+        assert!(panned.scale == view.scale && panned.offset != view.offset, "Space held, the drag pans");
+        common::click(rig, w, place(1300.0, row(1300.0)));
+        // Two presses apart: together they are a double click, which fits.
+        std::thread::sleep(oni_app::system::double_click() + Duration::from_millis(50));
+        let position = { let (x, y) = place(1300.0, row(1300.0)); slint::LogicalPosition::new(x, y) };
+        rig.window.dispatch_event(WindowEvent::PointerPressed { position, button: PointerEventButton::Left });
+        common::space(rig, false);
+        rig.window.dispatch_event(WindowEvent::PointerReleased { position, button: PointerEventButton::Left });
+        rig.settle();
+        assert_eq!((t.get_note(), looking(), c.get_space_held()), (note.clone(), false, false), "nothing sought under Space");
+        // Twin: Space let go, the same click is answered.
+        click(1300.0, row(1300.0));
+        landed("the click without Space");
+        assert_ne!(t.get_note(), note, "twin: the click is answered");
+    }
+
     // A repair that cannot be made says so on its row, and stays the photo's own.
     ctl.act(Act::ToggleMode);
     std::thread::sleep(oni_app::system::double_click() + Duration::from_millis(50));

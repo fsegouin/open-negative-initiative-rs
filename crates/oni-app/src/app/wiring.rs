@@ -74,7 +74,9 @@ impl Ctl {
                         let Some(q) = q.upgrade() else { return };
                         let live = {
                             let mut s = q.state.borrow_mut();
-                            s.slides[i].hand.trailed(Instant::now());
+                            if !s.slides[i].hand.trailed(Instant::now()) {
+                                return;
+                            }
                             s.moved_at = s.slides[i].moved_at;
                             s.slides[i].live()
                         };
@@ -281,7 +283,7 @@ impl Ctl {
         c.on_keyed(move |text, shift, option| p.canvas_key(&text, shift, option));
     }
 
-    /// `NegativeView`'s gestures: a drag pans, a double click toggles 100 %, the wheel zooms about the
+    /// The canvas's gestures: a drag pans, a double click fits, or shows 100 % from fitted, the wheel zooms about the
     /// pointer, a touch surface pans unless ⌘ is held, a pinch zooms, a right click opens the photo's menu.
     pub(super) fn wire_canvas(me: &Rc<Ctl>, window: &MainWindow) {
         let c = window.global::<Canvas>();
@@ -302,7 +304,10 @@ impl Ctl {
         });
 
         let p = me.clone();
-        c.on_double_clicked(move || p.navigate(|v, full, size| v.toggle_hundred(full, size)));
+        c.on_double_clicked(move |x, y| {
+            let b = backing(&p);
+            p.navigate(|v, full, size| v.toggle_fit((f64::from(x) * b, f64::from(y) * b), full, size));
+        });
 
         let p = me.clone();
         c.on_grabbed(move |x, y| p.state.borrow_mut().grab = Some((x, y)));
